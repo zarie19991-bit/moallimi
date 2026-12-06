@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>بوابة اختبارات معلّمي</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f8f6;color:#173b35;font:16px/1.65 system-ui,Tahoma,sans-serif}main{max-width:900px;margin:auto;padding:20px}header{background:#064e3b;color:white;border-radius:22px;padding:26px;margin-bottom:20px}header p{color:#d1fae5;margin:0}h1{margin:6px 0;font-size:clamp(25px,5vw,37px)}h2{font-size:21px;margin:0 0 12px}.panel,article{border:1px solid #d6e4dd;border-radius:16px;background:white;padding:18px;margin-bottom:14px}button,a.action{font:inherit;background:#067647;color:white;border:0;border-radius:10px;padding:10px 17px;cursor:pointer;text-decoration:none;display:inline-block}button.secondary{background:#e7f3ec;color:#164b36}button:disabled{opacity:.5;cursor:wait}input{font:inherit;border:1px solid #9cb9ad;border-radius:10px;padding:10px;width:100%;max-width:300px}label{display:block;font-weight:bold;margin-bottom:5px}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.space{justify-content:space-between}.list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.list article{margin:0}.muted{color:#49665d}.status{min-height:1.7em}.error{color:#a32727}.tag{background:#e7f3ec;border-radius:7px;padding:4px 8px;display:inline-block}small{display:block}.foot{font-size:13px;color:#49665d}h3{margin:0 0 7px}details summary{cursor:pointer;font-weight:bold}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #edb52b;outline-offset:3px}[hidden]{display:none!important}
+</style></head><body><main>
+<header><p>مدرسة ابن سينا المتوسطة</p><h1>بوابة اختبارات معلّمي</h1><p>رابط واحد للوصول إلى الاختبارات التي أتاحها معلمك.</p></header>
+<section class="panel"><div class="row space"><h2>الاختبارات المتاحة الآن</h2><button id="refresh" class="secondary" type="button">تحديث القائمة</button></div><p id="studentStatus" class="status muted" role="status"></p><div id="exams" class="list"></div></section>
+<section class="panel"><h2>لديك رمز اختبار؟</h2><form id="directForm"><label for="code">الرمز المكون من ثمانية أحرف أو أرقام</label><div class="row"><input id="code" dir="ltr" maxlength="8" required pattern="[A-Za-z2-9]{8}" autocomplete="off" spellcheck="false"><button>انتقال إلى الاختبار</button></div></form></section>
+<details class="panel"><summary>إدارة البوابة للمعلمين</summary><p class="muted">الاختبارات مخفية من البوابة افتراضيًا. اختر ما ترغب في إظهاره للطلاب. لا يغيّر ذلك أوقات الاختبار أو نتائجه.</p><form id="teacherForm"><label for="teacherKey">مفتاح المعلم</label><div class="row"><input id="teacherKey" type="password" autocomplete="off" required><button>عرض اختباراتي</button><button type="button" class="secondary" id="lock">إغلاق الإدارة</button></div></form><p id="teacherStatus" class="status" role="status"></p><div id="teacherList" class="list"></div></details>
+<p class="foot">تتم عملية التحقق من هوية الطالب داخل الاختبار. لا تطلب هذه البوابة بيانات الطلاب.</p></main>
+<script>
+'use strict';
+const endpoint='https://udznpifopbnrcgxtpzza.supabase.co/functions/v1/nafes-exam';
+const $=id=>document.getElementById(id),subject={reading:'القراءة',math:'الرياضيات',science:'العلوم'};
+let key='',publicGeneration=0,teacherGeneration=0;
+function node(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
+function status(id,text,error=false){const el=$(id);el.textContent=text;el.classList.toggle('error',error);}
+async function api(action,data={},teacherKey=''){
+ const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),15000);
+ try{const headers={'Content-Type':'application/json'};if(teacherKey)headers['x-teacher-key']=teacherKey;const r=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify({action,...data}),signal:ctrl.signal});const d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'تعذر إتمام الطلب.');return d;}
+ catch(e){throw new Error(e.name==='AbortError'?'تأخر الاتصال بالخادم. أعد المحاولة.':e.message);}finally{clearTimeout(timeout);}
+}
+function link(code){if(!/^[A-Z2-9]{8}$/.test(String(code)))throw new Error('رمز غير صالح');return 'e.html?t='+encodeURIComponent(code);}
+function makeCard(x,admin){
+ const article=node('article');article.append(node('h3',x.title||'اختبار'));
+ article.append(node('p',(x.subjects||[]).map(s=>subject[s]).filter(Boolean).join(' · ')||'اختبار مدرسي','tag'));
+ if(x.class_name)article.append(node('small',x.class_name,'muted'));
+ if(x.closes_at)article.append(node('small','الإغلاق: '+new Date(x.closes_at).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'}),'muted'));
+ if(admin){article.append(node('p',x.portal_visible?'مُظهر في البوابة':'مخفي من البوابة','muted'));const b=node('button',x.portal_visible?'إخفاء من البوابة':'إظهار في البوابة',x.portal_visible?'secondary':'');b.type='button';
+ b.onclick=async()=>{const currentKey=key,generation=teacherGeneration;if(!currentKey)return;b.disabled=true;try{await api('teacher_portal_set',{test_id:x.id,visible:!x.portal_visible},currentKey);if(generation!==teacherGeneration)return;await loadTeacher();await loadPublic();}catch(e){if(generation===teacherGeneration)status('teacherStatus',e.message,true);}finally{b.disabled=false;}};article.append(b);
+ }else{const a=node('a','دخول الاختبار','action');a.href=link(x.code);article.append(a);}return article;
+}
+async function loadPublic(){const n=++publicGeneration;$('refresh').disabled=true;status('studentStatus','جارٍ تحميل الاختبارات…');try{const d=await api('assessment_portal');if(n!==publicGeneration)return;const rows=Array.isArray(d.exams)?d.exams:[];$('exams').replaceChildren(...rows.map(x=>makeCard(x,false)));status('studentStatus',rows.length?'':'لا توجد اختبارات مفعلة في البوابة الآن. استخدم رمز الاختبار إذا زودك به معلمك.');}catch(e){if(n===publicGeneration){$('exams').replaceChildren();status('studentStatus',e.message,true);}}finally{if(n===publicGeneration)$('refresh').disabled=false;}}
+async function loadTeacher(){if(!key)return;const n=++teacherGeneration,k=key;status('teacherStatus','جارٍ تحميل اختباراتك…');try{const d=await api('teacher_portal_list',{},k);if(n!==teacherGeneration)return;const rows=Array.isArray(d.exams)?d.exams:[];$('teacherList').replaceChildren(...rows.map(x=>makeCard(x,true)));status('teacherStatus',rows.length?'':'لا توجد اختبارات قابلة للإظهار.');}catch(e){if(n===teacherGeneration){$('teacherList').replaceChildren();status('teacherStatus',e.message,true);}}}
+$('directForm').onsubmit=e=>{e.preventDefault();const code=$('code').value.trim().toUpperCase();if(/^[A-Z2-9]{8}$/.test(code))location.assign(link(code));};
+$('teacherForm').onsubmit=e=>{e.preventDefault();key=$('teacherKey').value.trim();$('teacherKey').value='';loadTeacher();};
+$('lock').onclick=()=>{key='';teacherGeneration++;$('teacherKey').value='';$('teacherList').replaceChildren();status('teacherStatus','تم إغلاق الإدارة.');};
+$('refresh').onclick=loadPublic;loadPublic();
+</script></body></html>
