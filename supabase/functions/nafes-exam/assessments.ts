@@ -1409,7 +1409,12 @@ export async function saveState(db:any,a:Row,body:Row) {
  if(body.action==='assessment_finish'&&Number(a.section_index)!==a.rendered_sections.length-1)fail('أكمل المواد المتبقية قبل تسليم الاختبار.',409);
  if(now<new Date(a.section_started_at).getTime())return a;
  const s=a.config.settings;let index=a.section_index,cursor=a.cursor,sectionStarted=a.section_started_at;const section=a.rendered_sections[index],deadline=new Date(sectionStarted).getTime()+section.duration_minutes*60000;
+ // Timer-driven requests are not permission to finish early: the server owns the deadline.
+ if((body.action==='assessment_finish'||body.action==='assessment_advance')&&body.finish_reason==='timer'&&now<deadline)fail('لم ينته وقت القسم على الخادم؛ أعد المحاولة بعد انتهاء الوقت.',409);
  const raw=cleanAnswers(flat(a),body.answers),answers={...a.answers};
+ // Reject near-instant blank delivery requests, even from an older cached player.
+ // This is deliberately limited to pre-deadline explicit delivery, not real expiry or paper grading.
+ if((body.action==='assessment_finish'||body.action==='assessment_advance')&&now<deadline&&Number.isFinite(Date.parse(a.started_at))&&now-Date.parse(a.started_at)<10000&&Object.keys(answers).length===0&&Object.keys(raw).length===0)fail('لم تُسجّل أي إجابة بعد. لا يمكن تسليم محاولة فارغة فور بدء الاختبار؛ أكمل الاختبار ثم حاول مجددًا.',409);
  if(now>=new Date(sectionStarted).getTime()&&now<=deadline){for(let i=0;i<section.questions.length;i++){const q=section.questions[i];if(s.allow_back||i===cursor){if(Object.hasOwn(raw,q.id))answers[q.id]=raw[q.id];}}
   const requested=Number(body.cursor);if(Number.isInteger(requested)&&requested>=0&&requested<section.questions.length&&(s.allow_back||requested===cursor||requested===cursor+1))cursor=requested;
  }
@@ -1417,6 +1422,11 @@ export async function saveState(db:any,a:Row,body:Row) {
  if(advance){if(index===a.rendered_sections.length-1)return await finish(db,a,answers);index++;cursor=0;sectionStarted=new Date(now+s.break_minutes*60000).toISOString();}
  let events=a.events||[];if(s.log_visibility&&['hidden','visible','page_leave','copy_blocked','print_blocked'].includes(body.event?.type)&&events.length<2000)events=[...events,{type:body.event.type,at:new Date().toISOString(),section:index}];
  if(body.action==='assessment_finish')return await finish(db,a,answers);
+ // No-op autosaves must not repeatedly rewrite the attempt or its immutable question snapshot.
+ // Preserve lease renewal, real cursor/answer changes, section transitions and delivery requests.
+ const originalAnswers=a.answers||{};
+ const sameAnswers=Object.keys(answers).length===Object.keys(originalAnswers).length&&Object.keys(answers).every(key=>Object.hasOwn(originalAnswers,key)&&answers[key]===originalAnswers[key]);
+ if(body.action==='assessment_save'&&!advance&&sameAnswers&&cursor===a.cursor&&index===a.section_index&&new Date(a.lease_until).getTime()-now>20000)return a;
  const update={answers,cursor,section_index:index,section_started_at:sectionStarted,events,lease_until:new Date(now+45000).toISOString(),version:a.version+1};
  const row=must(await db.from('nafes_assessment_attempts').update(update).eq('id',a.id).eq('version',a.version).is('submitted_at',null).select('id,answers,cursor,section_index,section_started_at,events,lease_until,version,submitted_at').maybeSingle());if(!row)fail('تغيرت المحاولة أثناء الحفظ؛ أعد المحاولة.',409);return {...a,...row};
 }
@@ -1519,7 +1529,21 @@ async function teacherDeliveryHealth(db:any,b:Row,owner:Row):Promise<Row>{
  },pending:pending.slice(0,100)};
 }
 
+// The public portal lists only exams explicitly selected by an authorized teacher.
+function portalEntry(t:Row,now:number,publicOnly:boolean):Row|null{
+ const cfg=t.config||{},s=cfg.settings||{};
+ if(t.kind==='legacy'||t.kind==='simulation'||!(/^[A-Z2-9]{8}$/.test(String(t.short_code||''))))return null;
+ const opens=s.opens_at?Date.parse(s.opens_at):null,closes=s.closes_at?Date.parse(s.closes_at):null;
+ const validDates=(opens===null||Number.isFinite(opens))&&(closes===null||Number.isFinite(closes));
+ const available=validDates&&s.manual_closed!==true&&(opens===null||now>=opens)&&(closes===null||now<closes);
+ if(publicOnly&&(s.portal_visible!==true||!available))return null;
+ return {code:t.short_code,title:t.title,class_name:cfg.class_name||'',subjects:(Array.isArray(cfg.sections)?cfg.sections:[]).map((x:Row)=>x.subject).filter((x:string)=>['reading','math','science'].includes(x)),opens_at:s.opens_at||null,closes_at:s.closes_at||null,available,...(publicOnly?{}:{id:t.id,portal_visible:s.portal_visible===true})};
+}
 async function studentAction(db:any,body:Row) {
+ if(body.action==='assessment_portal'){
+  const rows=must(await db.from('nafes_assessments').select('short_code,title,kind,config').eq('status','published').eq('config->settings->>portal_visible','true').order('published_at',{ascending:false}).limit(100));
+  return {ok:true,exams:(rows||[]).map((t:Row)=>portalEntry(t,Date.now(),true)).filter(Boolean)};
+ }
  async function demoStudentByCode(codeValue:unknown){
    const demoCode=String(codeValue||'').trim();
    if(!/^\d{6}$/.test(demoCode))fail('رمز حساب الطالب التجريبي غير صحيح.',401);
@@ -1633,6 +1657,10 @@ async function studentAction(db:any,body:Row) {
     active=must(await db.from('nafes_assessment_attempts').update({session_id:session,access_hash:await hash(access),lease_until:new Date(now+45000).toISOString(),version:active.version+1}).eq('id',active.id).eq('version',active.version).is('submitted_at',null).select().maybeSingle());if(!active)fail('فُتحت المحاولة في تبويب آخر؛ أعد المحاولة.',409);return{...attemptResponse(active),access_token:access,resumed:true,recovery_resumed:recoveryResumed};}
    const completed=previous.find((a:Row)=>!!a.submitted_at);
    const retakeGrant=!isDemo?availableRetakeGrant(c,student_id,previous):null;
+   // Returning an earlier blank attempt as a new zero score is misleading.
+   // Keep the stored grade and attempt limit unchanged; a teacher may grant a retake.
+   if(completed&&!isDemo&&!retakeGrant&&(body.start_new_attempt!==true||previous.length>=s.attempts)&&Object.keys(completed.answers||{}).length===0)
+     fail('توجد محاولة سابقة دون إجابات مسجلة. إذا لم تتمكن من أداء الاختبار، اطلب من معلمك مراجعة المحاولة وإتاحة فرصة إعادة الاختبار. لم تُنشأ محاولة جديدة.',409);
    if(completed&&!isDemo&&body.start_new_attempt!==true&&!retakeGrant){
      await recordTiming(db,completed,{timing_events:[{id:crypto.randomUUID(),type:'previous_result',section:Number(completed.section_index)||0,at:new Date().toISOString(),visible_ms:0}]},'assessment',true).catch(e=>console.error('timing observation failed',e?.code||'unknown'));
      return {...attemptResponse(completed),resumed:true,completed_before:true,training_url:`${BASE}training.html?t=${t.short_code}`};
@@ -1966,6 +1994,21 @@ export async function handleAssessments(db:any,req:Request,b:Row):Promise<Row> {
  if(b.action==='teacher_students_bulk_import'){assertMainAccount(owner);return await teacherStudentsBulkImport(db,b);}
  if(b.action==='teacher_student_hard_delete'){assertMainAccount(owner);return await teacherStudentHardDelete(db,b);}
  if(b.action==='teacher_attempt_delete')return await teacherAttemptDelete(db,b,owner);
+ if(b.action==='teacher_portal_list'){
+  let q=db.from('nafes_assessments').select('id,short_code,title,kind,config').eq('status','published').order('published_at',{ascending:false}).limit(250);
+  if(teacherScope(owner)!=='all')q=q.eq('owner_id',owner.id);
+  const rows=must(await q);
+  return {ok:true,exams:(rows||[]).map((t:Row)=>portalEntry(t,Date.now(),false)).filter(Boolean)};
+ }
+ if(b.action==='teacher_portal_set'){
+  if(typeof b.visible!=='boolean')fail('حدد حالة إظهار الاختبار.');
+  const t=await manageablePublishedTest(db,b.test_id,owner);
+  if(!portalEntry(t,Date.now(),false))fail('هذا الاختبار لا يدعم البوابة.',409);
+  const config={...t.config,settings:{...t.config?.settings,portal_visible:b.visible}};
+  const saved=must(await db.from('nafes_assessments').update({config}).eq('id',t.id).eq('status','published').eq('config',JSON.stringify(t.config)).select('id,short_code,title,kind,config').maybeSingle());
+  if(!saved)fail('تغيرت إعدادات الاختبار؛ حدّث القائمة وأعد المحاولة.',409);
+  return {ok:true,exam:portalEntry(saved,Date.now(),false)};
+ }
  if(b.action==='teacher_test_update_schedule')return await teacherTestUpdateSchedule(db,b,owner);
  if(b.action==='teacher_test_rename')return await teacherTestRename(db,b,owner);
  if(b.action==='teacher_test_set_open')return await teacherTestSetOpen(db,b,owner);
