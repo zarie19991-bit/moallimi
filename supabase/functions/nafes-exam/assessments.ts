@@ -1529,7 +1529,21 @@ async function teacherDeliveryHealth(db:any,b:Row,owner:Row):Promise<Row>{
  },pending:pending.slice(0,100)};
 }
 
+// The public portal lists only exams explicitly selected by an authorized teacher.
+function portalEntry(t:Row,now:number,publicOnly:boolean):Row|null{
+ const cfg=t.config||{},s=cfg.settings||{};
+ if(t.kind==='legacy'||t.kind==='simulation'||!(/^[A-Z2-9]{8}$/.test(String(t.short_code||''))))return null;
+ const opens=s.opens_at?Date.parse(s.opens_at):null,closes=s.closes_at?Date.parse(s.closes_at):null;
+ const validDates=(opens===null||Number.isFinite(opens))&&(closes===null||Number.isFinite(closes));
+ const available=validDates&&s.manual_closed!==true&&(opens===null||now>=opens)&&(closes===null||now<closes);
+ if(publicOnly&&(s.portal_visible!==true||!available))return null;
+ return {code:t.short_code,title:t.title,class_name:cfg.class_name||'',subjects:(Array.isArray(cfg.sections)?cfg.sections:[]).map((x:Row)=>x.subject).filter((x:string)=>['reading','math','science'].includes(x)),opens_at:s.opens_at||null,closes_at:s.closes_at||null,available,...(publicOnly?{}:{id:t.id,portal_visible:s.portal_visible===true})};
+}
 async function studentAction(db:any,body:Row) {
+ if(body.action==='assessment_portal'){
+  const rows=must(await db.from('nafes_assessments').select('short_code,title,kind,config').eq('status','published').eq('config->settings->>portal_visible','true').order('published_at',{ascending:false}).limit(100));
+  return {ok:true,exams:(rows||[]).map((t:Row)=>portalEntry(t,Date.now(),true)).filter(Boolean)};
+ }
  async function demoStudentByCode(codeValue:unknown){
    const demoCode=String(codeValue||'').trim();
    if(!/^\d{6}$/.test(demoCode))fail('رمز حساب الطالب التجريبي غير صحيح.',401);
@@ -1976,6 +1990,21 @@ export async function handleAssessments(db:any,req:Request,b:Row):Promise<Row> {
  if(b.action==='teacher_students_bulk_import'){assertMainAccount(owner);return await teacherStudentsBulkImport(db,b);}
  if(b.action==='teacher_student_hard_delete'){assertMainAccount(owner);return await teacherStudentHardDelete(db,b);}
  if(b.action==='teacher_attempt_delete')return await teacherAttemptDelete(db,b,owner);
+ if(b.action==='teacher_portal_list'){
+  let q=db.from('nafes_assessments').select('id,short_code,title,kind,config').eq('status','published').order('published_at',{ascending:false}).limit(250);
+  if(teacherScope(owner)!=='all')q=q.eq('owner_id',owner.id);
+  const rows=must(await q);
+  return {ok:true,exams:(rows||[]).map((t:Row)=>portalEntry(t,Date.now(),false)).filter(Boolean)};
+ }
+ if(b.action==='teacher_portal_set'){
+  if(typeof b.visible!=='boolean')fail('حدد حالة إظهار الاختبار.');
+  const t=await manageablePublishedTest(db,b.test_id,owner);
+  if(!portalEntry(t,Date.now(),false))fail('هذا الاختبار لا يدعم البوابة.',409);
+  const config={...t.config,settings:{...t.config?.settings,portal_visible:b.visible}};
+  const saved=must(await db.from('nafes_assessments').update({config}).eq('id',t.id).eq('status','published').eq('config',JSON.stringify(t.config)).select('id,short_code,title,kind,config').maybeSingle());
+  if(!saved)fail('تغيرت إعدادات الاختبار؛ حدّث القائمة وأعد المحاولة.',409);
+  return {ok:true,exam:portalEntry(saved,Date.now(),false)};
+ }
  if(b.action==='teacher_test_update_schedule')return await teacherTestUpdateSchedule(db,b,owner);
  if(b.action==='teacher_test_rename')return await teacherTestRename(db,b,owner);
  if(b.action==='teacher_test_set_open')return await teacherTestSetOpen(db,b,owner);
