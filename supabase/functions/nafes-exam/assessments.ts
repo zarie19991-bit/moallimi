@@ -1657,6 +1657,10 @@ async function studentAction(db:any,body:Row) {
     active=must(await db.from('nafes_assessment_attempts').update({session_id:session,access_hash:await hash(access),lease_until:new Date(now+45000).toISOString(),version:active.version+1}).eq('id',active.id).eq('version',active.version).is('submitted_at',null).select().maybeSingle());if(!active)fail('فُتحت المحاولة في تبويب آخر؛ أعد المحاولة.',409);return{...attemptResponse(active),access_token:access,resumed:true,recovery_resumed:recoveryResumed};}
    const completed=previous.find((a:Row)=>!!a.submitted_at);
    const retakeGrant=!isDemo?availableRetakeGrant(c,student_id,previous):null;
+   // Returning an earlier blank attempt as a new zero score is misleading.
+   // Keep the stored grade and attempt limit unchanged; a teacher may grant a retake.
+   if(completed&&!isDemo&&!retakeGrant&&(body.start_new_attempt!==true||previous.length>=s.attempts)&&Object.keys(completed.answers||{}).length===0)
+     fail('توجد محاولة سابقة دون إجابات مسجلة. إذا لم تتمكن من أداء الاختبار، اطلب من معلمك مراجعة المحاولة وإتاحة فرصة إعادة الاختبار. لم تُنشأ محاولة جديدة.',409);
    if(completed&&!isDemo&&body.start_new_attempt!==true&&!retakeGrant){
      await recordTiming(db,completed,{timing_events:[{id:crypto.randomUUID(),type:'previous_result',section:Number(completed.section_index)||0,at:new Date().toISOString(),visible_ms:0}]},'assessment',true).catch(e=>console.error('timing observation failed',e?.code||'unknown'));
      return {...attemptResponse(completed),resumed:true,completed_before:true,training_url:`${BASE}training.html?t=${t.short_code}`};
