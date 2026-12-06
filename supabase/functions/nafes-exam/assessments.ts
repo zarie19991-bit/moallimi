@@ -1409,7 +1409,12 @@ export async function saveState(db:any,a:Row,body:Row) {
  if(body.action==='assessment_finish'&&Number(a.section_index)!==a.rendered_sections.length-1)fail('أكمل المواد المتبقية قبل تسليم الاختبار.',409);
  if(now<new Date(a.section_started_at).getTime())return a;
  const s=a.config.settings;let index=a.section_index,cursor=a.cursor,sectionStarted=a.section_started_at;const section=a.rendered_sections[index],deadline=new Date(sectionStarted).getTime()+section.duration_minutes*60000;
+ // Timer-driven requests are not permission to finish early: the server owns the deadline.
+ if((body.action==='assessment_finish'||body.action==='assessment_advance')&&body.finish_reason==='timer'&&now<deadline)fail('لم ينته وقت القسم على الخادم؛ أعد المحاولة بعد انتهاء الوقت.',409);
  const raw=cleanAnswers(flat(a),body.answers),answers={...a.answers};
+ // Reject near-instant blank delivery requests, even from an older cached player.
+ // This is deliberately limited to pre-deadline explicit delivery, not real expiry or paper grading.
+ if((body.action==='assessment_finish'||body.action==='assessment_advance')&&now<deadline&&Number.isFinite(Date.parse(a.started_at))&&now-Date.parse(a.started_at)<10000&&Object.keys(answers).length===0&&Object.keys(raw).length===0)fail('لم تُسجّل أي إجابة بعد. لا يمكن تسليم محاولة فارغة فور بدء الاختبار؛ أكمل الاختبار ثم حاول مجددًا.',409);
  if(now>=new Date(sectionStarted).getTime()&&now<=deadline){for(let i=0;i<section.questions.length;i++){const q=section.questions[i];if(s.allow_back||i===cursor){if(Object.hasOwn(raw,q.id))answers[q.id]=raw[q.id];}}
   const requested=Number(body.cursor);if(Number.isInteger(requested)&&requested>=0&&requested<section.questions.length&&(s.allow_back||requested===cursor||requested===cursor+1))cursor=requested;
  }
