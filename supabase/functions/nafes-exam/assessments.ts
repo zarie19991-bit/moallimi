@@ -1422,6 +1422,11 @@ export async function saveState(db:any,a:Row,body:Row) {
  if(advance){if(index===a.rendered_sections.length-1)return await finish(db,a,answers);index++;cursor=0;sectionStarted=new Date(now+s.break_minutes*60000).toISOString();}
  let events=a.events||[];if(s.log_visibility&&['hidden','visible','page_leave','copy_blocked','print_blocked'].includes(body.event?.type)&&events.length<2000)events=[...events,{type:body.event.type,at:new Date().toISOString(),section:index}];
  if(body.action==='assessment_finish')return await finish(db,a,answers);
+ // No-op autosaves must not repeatedly rewrite the attempt or its immutable question snapshot.
+ // Preserve lease renewal, real cursor/answer changes, section transitions and delivery requests.
+ const originalAnswers=a.answers||{};
+ const sameAnswers=Object.keys(answers).length===Object.keys(originalAnswers).length&&Object.keys(answers).every(key=>Object.hasOwn(originalAnswers,key)&&answers[key]===originalAnswers[key]);
+ if(body.action==='assessment_save'&&!advance&&sameAnswers&&cursor===a.cursor&&index===a.section_index&&new Date(a.lease_until).getTime()-now>20000)return a;
  const update={answers,cursor,section_index:index,section_started_at:sectionStarted,events,lease_until:new Date(now+45000).toISOString(),version:a.version+1};
  const row=must(await db.from('nafes_assessment_attempts').update(update).eq('id',a.id).eq('version',a.version).is('submitted_at',null).select('id,answers,cursor,section_index,section_started_at,events,lease_until,version,submitted_at').maybeSingle());if(!row)fail('تغيرت المحاولة أثناء الحفظ؛ أعد المحاولة.',409);return {...a,...row};
 }
