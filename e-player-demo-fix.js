@@ -147,7 +147,7 @@ async function flushDeliveryEvents(){
 }
 function markFinishIntent(){
  activity?.event('submit_intent');
- writeDraft({finish_requested:true,finish_requested_at:Date.now()});
+ writeDraft({finish_requested:true,finish_requested_at:Date.now(),auto_expiry:false});
  queueDeliveryEvent('submit_intent',{action_name:'assessment_finish'});
 }
 async function retryPendingFinish(){
@@ -156,7 +156,7 @@ async function retryPendingFinish(){
  finalRetrying=true;
  try{
   $('saveState').textContent='جارٍ إعادة إرسال التسليم تلقائيًا…';
-  await save('assessment_finish');
+  await save('assessment_finish',{finish_reason:d.auto_expiry===true?'timer':'confirmed'});
  }catch(_){
   $('saveState').textContent='التسليم محفوظ على الجهاز وسيعاد تلقائيًا عند عودة الاتصال';
  }finally{finalRetrying=false;}
@@ -274,10 +274,11 @@ async function drainSaveQueue(){
    try{
     if(!active&&action!=='assessment_resume'){job.resolve(state);continue;}
     // Old subject requests must never overwrite the next subject's answers or cursor.
-    if(payload.expected_section!==Number(state.current_section||0)){job.resolve(state);continue;}
+    if(payload.attempt_id!==state?.attempt_id||payload.expected_section!==Number(state.current_section||0)){job.resolve(state);continue;}
     if(!navigator.onLine)throw new Error('الاتصال منقطع. إجاباتك محفوظة على الجهاز؛ أعد المحاولة عند عودة الاتصال.');
     if(delivery||!deliveryJob)$('saveState').textContent=delivery?'جارٍ تأكيد التسليم مع الخادم…':'جارٍ الحفظ…';
     const d=await api(action,payload);
+    if(payload.attempt_id!==state?.attempt_id||d.attempt_id!==payload.attempt_id){job.resolve(state);continue;}
     state={...state,...d};
     if(delivery&&!d.submitted&&(action==='assessment_finish'||Number(d.current_section)<=payload.expected_section))throw new Error('لم يؤكد الخادم التسليم بعد. إجاباتك محفوظة؛ أعد محاولة التسليم.');
     if(d.submitted){
@@ -309,7 +310,7 @@ async function drainSaveQueue(){
 
 let currentSection=0;
 function remaining(){const s=state.sections[state.current_section];return Math.min(new Date(state.expires_at).getTime(),new Date(state.section_started_at).getTime()+s.duration_minutes*60000)-examNow();}
-function tick(){if(!active)return;const wait=new Date(state.section_started_at).getTime()-examNow();if(wait>0){$('player').hidden=true;$('breakPanel').hidden=false;$('breakText').textContent=`يبدأ القسم التالي بعد ${ar(Math.ceil(wait/1000))} ثانية.`;return;}if(!$('breakPanel').hidden){$('breakPanel').hidden=true;$('player').hidden=false;render();}const left=remaining();$('timer').textContent=`${String(Math.max(0,Math.floor(left/60000))).padStart(2,'0')}:${String(Math.max(0,Math.floor(left/1000)%60)).padStart(2,'0')}`;if(left<=0&&!transitionPending){transitionPending=true;clearInterval(timer);const finalSection=Number(state.current_section||0)===state.sections.length-1;if(finalSection)writeDraft({finish_requested:true,finish_requested_at:Date.now(),auto_expiry:true});const action=finalSection?'assessment_finish':'assessment_advance';save(action).then(()=>{if(active){cursor=state.cursor||0;render();timer=setInterval(tick,1000);}}).catch(()=>{timer=setInterval(tick,1000);if(finalSection)setTimeout(retryPendingFinish,4000);}).finally(()=>{transitionPending=false;});}}
+function tick(){if(!active)return;const wait=new Date(state.section_started_at).getTime()-examNow();if(wait>0){$('player').hidden=true;$('breakPanel').hidden=false;$('breakText').textContent=`يبدأ القسم التالي بعد ${ar(Math.ceil(wait/1000))} ثانية.`;return;}if(!$('breakPanel').hidden){$('breakPanel').hidden=true;$('player').hidden=false;render();}const left=remaining();$('timer').textContent=`${String(Math.max(0,Math.floor(left/60000))).padStart(2,'0')}:${String(Math.max(0,Math.floor(left/1000)%60)).padStart(2,'0')}`;if(left<=0&&!transitionPending){transitionPending=true;clearInterval(timer);const finalSection=Number(state.current_section||0)===state.sections.length-1;if(finalSection)writeDraft({finish_requested:true,finish_requested_at:Date.now(),auto_expiry:true});const action=finalSection?'assessment_finish':'assessment_advance';save(action,{finish_reason:'timer'}).then(()=>{if(active){cursor=state.cursor||0;render();timer=setInterval(tick,1000);}}).catch(()=>{timer=setInterval(tick,1000);if(finalSection)setTimeout(retryPendingFinish,4000);}).finally(()=>{transitionPending=false;});}}
 function watermark(){if(!active)return;const time=new Date().toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});const text=`${state.student_name} · ${time}`;$('watermark').replaceChildren(...Array.from({length:18},()=>{const el=document.createElement('span');el.textContent=text;return el;}));}
 function questionHtml(q,i){return `<article class="question question-card" data-question="${esc(q.id)}">${q.context?`<div class="context">${esc(q.context)}</div>`:''}${window.NafesMedia?.render(q)||''}<p class="stem">${ar(i+1)}) ${esc(q.question)}</p><div class="options choices">${q.options.map((o,n)=>`<label class="option choice ${answers[q.id]===n?'selected':''}"><input type="radio" name="q-${esc(q.id)}" value="${n}" ${answers[q.id]===n?'checked':''}><span class="letter">${['أ','ب','ج','د'][n]}</span><span class="text">${esc(o)}</span></label>`).join('')}</div></article>`;}
 function render(){if(state.submitted)return showResult(state);active=true;currentSection=state.current_section||0;const s=state.sections[currentSection],settings=state.settings;cursor=Math.min(cursor,s.questions.length-1);$('intro').hidden=true;$('player').hidden=false;$('result').hidden=true;$('sectionTitle').textContent=`القسم ${ar(currentSection+1)} من ${ar(state.sections.length)} · ${names[s.subject]}`;$('questionTitle').textContent=`السؤال ${ar(cursor+1)} من ${ar(s.questions.length)}`;
@@ -499,7 +500,7 @@ function confirmSubmission(remaining,finalSection){
  });
 }
 
-$('finish').onclick=async()=>{if(transitionPending||deliveryJob||examNow()<new Date(state.section_started_at).getTime())return;const remaining=state.sections[currentSection].questions.filter(q=>answers[q.id]===undefined).length;if(submissionDialogOpen)return;submissionDialogOpen=true;const sectionForConfirm=currentSection;const finalForConfirm=currentSection===state.sections.length-1;const confirmed=await confirmSubmission(remaining,finalForConfirm);submissionDialogOpen=false;if(!confirmed||!active||state.submitted||currentSection!==sectionForConfirm||transitionPending||deliveryJob)return;transitionPending=true;clearTimeout(saveDelay);const finalSection=currentSection===state.sections.length-1;if(finalSection)markFinishIntent();$('finish').disabled=true;try{await save(finalSection?'assessment_finish':'assessment_advance');cursor=state.cursor||0;if(active)render();}catch(_){if(finalSection)setTimeout(retryPendingFinish,4000);}finally{transitionPending=false;$('finish').disabled=false;}};
+$('finish').onclick=async()=>{if(transitionPending||deliveryJob||examNow()<new Date(state.section_started_at).getTime())return;const remaining=state.sections[currentSection].questions.filter(q=>answers[q.id]===undefined).length;if(submissionDialogOpen)return;submissionDialogOpen=true;const sectionForConfirm=currentSection;const finalForConfirm=currentSection===state.sections.length-1;const confirmed=await confirmSubmission(remaining,finalForConfirm);submissionDialogOpen=false;if(!confirmed||!active||state.submitted||currentSection!==sectionForConfirm||transitionPending||deliveryJob)return;transitionPending=true;clearTimeout(saveDelay);const finalSection=currentSection===state.sections.length-1;if(finalSection)markFinishIntent();$('finish').disabled=true;try{await save(finalSection?'assessment_finish':'assessment_advance',{finish_reason:'confirmed'});cursor=state.cursor||0;if(active)render();}catch(_){if(finalSection)setTimeout(retryPendingFinish,4000);}finally{transitionPending=false;$('finish').disabled=false;}};
 function event(type){if(!active||!state.settings.log_visibility||Date.now()-lastEvent<500)return;lastEvent=Date.now();save('assessment_event',{event:{type}}).catch(()=>{});}
 for(const type of ['copy','cut','dragstart','selectstart'])document.addEventListener(type,e=>{if(active&&!state.settings.allow_copy&&e.target.closest('#questions')){e.preventDefault();event('copy_blocked');}});
 document.addEventListener('contextmenu',e=>{if(active&&state.settings.disable_right_click){e.preventDefault();event('copy_blocked');}});
