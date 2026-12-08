@@ -21,8 +21,7 @@ function parseDraft(raw){try{return JSON.parse(raw||'null');}catch(_){return nul
 function draftUsable(d,attemptId){
  if(!d?.attempt_id||String(d.attempt_id)!==String(attemptId||''))return false;
  const stale=Date.now()-Number(d.saved_at||0)>RESUME_MARKER_MAX_AGE;
- const expired=d.expires_at&&Date.now()>new Date(d.expires_at).getTime()+5*60*1000;
- return !(stale||expired);
+ return !stale;
 }
 function readDraft(attemptId=state?.attempt_id){
  if(!attemptId)return null;
@@ -430,10 +429,16 @@ function buildGrowthFeedback(d){
  else{title='أداء متقدم يا '+firstName+'.';body=strength===focus?'أتقنت المهارة بدرجة جيدة؛ تحديك التالي هو أسئلة أعمق تتطلب تفسيرًا واستدلالًا.':'من نقاط قوتك <strong>'+esc(strength)+'</strong>، وتحديك التالي تعميق <strong>'+esc(focus)+'</strong> بأسئلة أعلى مستوى.';}
  return '<div class="growth-feedback-card growth-'+band+'"><div class="growth-label">خطوتك التعليمية التالية</div><h2>'+esc(title)+'</h2><p>'+body+'</p></div>';
 }
+function unconfirmedAnswers(local,remote){
+ return Object.entries(local||{}).some(([id,value])=>Number.isInteger(value)&&value>=0&&value<=3&&remote?.[id]!==value);
+}
 function showResult(d){
- const growthFeedback=buildGrowthFeedback(d);saveGrowthProfile(d);
- activity?.stop();active=false;clearInterval(timer);clearResume();clearIdentity();clearDraft(d?.attempt_id||state?.attempt_id);document.body.classList.remove('exam-active','no-copy','watermarked','print-blocked');
+ const saved=readDraft(d?.attempt_id||state?.attempt_id);
+ const mismatch=!!saved&&d?.answers&&unconfirmedAnswers(saved.answers,d.answers);
+ const growthFeedback=mismatch?'':buildGrowthFeedback(d);if(!mismatch)saveGrowthProfile(d);
+ activity?.stop();active=false;clearInterval(timer);clearResume();clearIdentity();if(!mismatch)clearDraft(d?.attempt_id||state?.attempt_id);document.body.classList.remove('exam-active','no-copy','watermarked','print-blocked');
  lockRelease?.();locked=false;$('intro').hidden=true;$('player').hidden=true;$('breakPanel').hidden=true;$('result').hidden=false;
+ if(mismatch){$('result').innerHTML='<div class="completion-container"><h1>لم يتأكد وصول جميع الإجابات</h1><p>احتُفظ بالإجابات المحلية مؤقتًا على هذا الجهاز. أبلغ معلمك لمراجعة المحاولة وإتاحة الاستكمال أو الإعادة عند الحاجة. لا تعتبر هذه الشاشة تأكيدًا لاكتمال التسليم.</p><p>رقم المحاولة: '+esc(d?.attempt_id||state?.attempt_id||'')+'</p></div>';$('saveState').textContent='تحتاج المحاولة إلى مراجعة المعلم';return;}
  const percent=d.result_hidden?'':`<div class="result-score-box"><div class="score">${ar(d.percent)}٪</div><p class="score-sub">الدرجة الكلية: ${ar(d.score)} من ${ar(d.total)}</p></div>`;
  const secList=Array.isArray(d.section_scores)?d.section_scores:(d.sections?.map(s=>({subject:s.subject,score:s.score,total:s.total,percent:s.percent}))||[]);
  const secBreakdown=(secList.length>1)?`<div class="sections-breakdown-box" style="margin:16px 0;background:#f8fbf9;border:1px solid #d8ece4;border-radius:12px;padding:14px;"><h3 style="margin:0 0 10px;font-size:14px;color:#0f514c;">تفصيل نتائج المواد الدراسية</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">${secList.map(s=>`<div style="background:#fff;border:1px solid #e1ede8;border-radius:10px;padding:10px;text-align:center;"><b style="color:#17324d;display:block;margin-bottom:4px;font-size:13px;">${esc(names[s.subject]||s.subject)}</b><div style="font-size:16px;font-weight:900;color:#0f514c;">${ar(s.percent!=null?s.percent:(s.total?(s.score/s.total)*100:0))}٪</div><small style="color:#687a83;font-size:11px;">الدرجة: ${ar(s.score)} من ${ar(s.total)}</small></div>`).join('')}</div></div>`:'';
