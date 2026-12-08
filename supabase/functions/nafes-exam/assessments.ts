@@ -1684,7 +1684,13 @@ async function studentAction(db:any,body:Row) {
  if(body.action==='assessment_delivery_event')return await recordStudentDeliveryEvent(db,a,body);
  if(!['assessment_save','assessment_finish','assessment_advance','assessment_resume','assessment_event'].includes(body.action))fail('إجراء غير معروف.');
  if(body.action==='assessment_resume'&&!a.submitted_at&&Date.now()<new Date(a.expires_at).getTime())return attemptResponse(a);
- a=await saveState(db,a,body);return{ok:true,...attemptResponse(a)};
+ a=await saveState(db,a,body);
+ // Only negotiated same-section autosaves may omit the immutable questions.
+ // Full state remains mandatory for older clients, resumes, transitions and results.
+ if(body.action==='assessment_save'&&body.compact_response===true&&!a.submitted_at&&Number(body.expected_section)===Number(a.section_index)){
+  return {ok:true,attempt_id:a.id,server_now:new Date().toISOString(),submitted:false,expires_at:a.expires_at,started_at:a.started_at,section_started_at:a.section_started_at,current_section:a.section_index,cursor:a.cursor,version:a.version,answers:a.answers};
+ }
+ return{ok:true,...attemptResponse(a)};
 }
 const SOURCES:Row={exam:'nafes_exam_attempts',simulation:'nafes_simulation_attempts',assessment:'nafes_assessment_attempts'};
 const READING_FOCUS=['vocab_context','vocab_definition','vocab_classify','vocab_distinguish','vocab_use','main_structure','implicit_questions','compare_texts','fact_opinion','relationships','emotion_language','credibility_solutions','values_impact','arguments_evidence','summary_organize','problem_solving'];
