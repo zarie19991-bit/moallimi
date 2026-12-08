@@ -1234,7 +1234,7 @@ async function teacherDirectory(db:any){
 async function scopedTeacherData(db:any,b:Row,owner:Row){
  const data=await teacherData(db,b);
  const scope=teacherScope(owner);
- const dir=await teacherDirectory(db);
+ const dir=(data.tests||[]).length?await teacherDirectory(db):new Map<string,Row>();
  const attempts=(data.attempts||[]).filter((a:Row)=>a?.is_demo!==true).map((a:Row)=>scopedAttempt(a,owner)).filter(Boolean);
  const tests=(data.tests||[]).filter((t:Row)=>t.kind!=='simulation'&&(scope==='all'||(t.subjects||[]).includes(scope))).map((t:Row)=>{
    const creator=dir.get(String(t.owner_id||''));
@@ -1282,14 +1282,6 @@ async function catalog(db:any) {
     }
     for(const [key,n] of curatedCounts)available.set(key,n);
   }catch(_){};
-  const simCounts=await simulationCatalogCounts(db);
-  const simSummary={
-    reading:[...simCounts.entries()].filter(([k])=>k.startsWith('reading:')).reduce((s,[,c])=>s+c,0),
-    math:[...simCounts.entries()].filter(([k])=>k.startsWith('math:')).reduce((s,[,c])=>s+c,0),
-    science:[...simCounts.entries()].filter(([k])=>k.startsWith('science:')).reduce((s,[,c])=>s+c,0)
-  };
-  const rows=must(await db.from('nafes_simulation_forms').select('subject,model_no,created_at'));
-  const forms=SUBJECTS.flatMap(subject=>Array.from({length:60},(_,i)=>({subject,model_no:i+1,question_count:30,ready:rows.some((r:Row)=>r.subject===subject&&r.model_no===i+1)})));
   const readingResources=new Map<string,Row>();
   try{
     const readingPool=await fullPool(db,'reading');
@@ -1309,9 +1301,9 @@ async function catalog(db:any) {
   };
   return{
     indicators:FRAMEWORK.map(i=>({...i,available:available.get(i.key)||0,...(i.subject==='reading'?resourceMeta(i.key):{})})),
-    simulation_indicators:FRAMEWORK.map(i=>({...i,available:simCounts.get(i.key)||0})),
-    simulation_summary:simSummary,
-    forms,
+    simulation_indicators:[],
+    simulation_summary:{reading:0,math:0,science:0},
+    forms:[],
     thresholds:THRESHOLDS
   };
 }
@@ -1695,7 +1687,15 @@ async function studentAction(db:any,body:Row) {
 const SOURCES:Row={exam:'nafes_exam_attempts',simulation:'nafes_simulation_attempts',assessment:'nafes_assessment_attempts'};
 const READING_FOCUS=['vocab_context','vocab_definition','vocab_classify','vocab_distinguish','vocab_use','main_structure','implicit_questions','compare_texts','fact_opinion','relationships','emotion_language','credibility_solutions','values_impact','arguments_evidence','summary_organize','problem_solving'];
 async function metadata(db:any,rows:Row[],source:string) {
-  for(const a of rows)for(const q of (source==='exam'?(a.rendered_questions||[]):flat(a)))q.question_fingerprint=await hash(questionKey(q));
+  // Repeated question content across students has exactly the same fingerprint.
+  // Keep the cache local to this page; preserve the original fingerprint algorithm.
+  const fingerprints=new Map<string,string>();
+  for(const a of rows)for(const q of (source==='exam'?(a.rendered_questions||[]):flat(a))){
+    const key=questionKey(q);
+    let fingerprint=fingerprints.get(key);
+    if(fingerprint===undefined){fingerprint=await hash(key);fingerprints.set(key,fingerprint);}
+    q.question_fingerprint=fingerprint;
+  }
   const map=new Map<string,Row>();
   if(source==='assessment'||source==='exam')return map;
   // For legacy simulation attempts (nafes_simulation_attempts) only:
@@ -2055,7 +2055,7 @@ export async function handleAssessments(db:any,req:Request,b:Row):Promise<Row> {
   return{attempt,sections,settings:a.config?.settings||{}};
  }
  if(b.action==='teacher_catalog'){
-  const base=await catalog(db),scope=teacherScope(owner),dir=await teacherDirectory(db);
+  const scope=teacherScope(owner),[base,dir]=await Promise.all([catalog(db),teacherDirectory(db)]);
   const published=must(await db.from('nafes_assessments').select('id,owner_id,title,kind,config,short_code,created_at,published_at,legacy_target').eq('status','published'));
   const tests=(published||[]).filter((t:Row)=>t.kind!=='simulation').map(testInfo).filter((t:Row)=>scope==='all'||(t.subjects||[]).includes(scope)).map((t:Row)=>{
     const creator=dir.get(String(t.owner_id||''));
