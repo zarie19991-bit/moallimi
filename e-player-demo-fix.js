@@ -243,9 +243,9 @@ function save(action='assessment_save',extra={}){
  writeDraft();
  const delivery=action==='assessment_finish'||action==='assessment_advance';
  if(deliveryJob)return deliveryJob.promise;
- const payload={...authBody(),...extra};
+ const payload={...authBody(),...extra,...(action==='assessment_save'?{compact_response:true}:{})};
  if(action==='assessment_save'){
-  const queued=saveQueue.find(job=>job.action===action&&job.payload.expected_section===payload.expected_section);
+  const queued=saveQueue.find(job=>job.action===action&&job.payload.attempt_id===payload.attempt_id&&job.payload.expected_section===payload.expected_section);
   if(queued){queued.payload=payload;return queued.promise;}
  }
  let resolve,reject;
@@ -455,7 +455,7 @@ $('identity').onsubmit=e=>{
  openPreExamGate({name,no,cls});
 };
 $('studentNo')?.addEventListener('input',e=>{e.target.value=normalizeDigits(e.target.value).replace(/\D/g,'').slice(0,3);});
-$('questions').onchange=e=>{if(deliveryJob||transitionPending)return;if(!e.target.matches('input[type=radio]'))return;const id=e.target.closest('[data-question]').dataset.question;answers[id]=Number(e.target.value);writeDraft();e.target.closest('.choices').querySelectorAll('.choice').forEach(x=>x.classList.toggle('selected',x.querySelector('input').checked));clearTimeout(saveDelay);saveDelay=setTimeout(()=>save().catch(()=>{}),350);$('progress').querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('answered',answers[state.sections[currentSection].questions[Number(b.dataset.go)].id]!==undefined));};
+$('questions').onchange=e=>{if(deliveryJob||transitionPending)return;if(!e.target.matches('input[type=radio]'))return;const id=e.target.closest('[data-question]').dataset.question;answers[id]=Number(e.target.value);writeDraft();e.target.closest('.choices').querySelectorAll('.choice').forEach(x=>x.classList.toggle('selected',x.querySelector('input').checked));clearTimeout(saveDelay);saveDelay=setTimeout(()=>save().catch(()=>{}),800+Math.floor(Math.random()*400));$('progress').querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('answered',answers[state.sections[currentSection].questions[Number(b.dataset.go)].id]!==undefined));};
 function navigate(n){
  if(!active||deliveryJob||transitionPending)return;
  const section=Number(state.current_section||0),count=state.sections[section].questions.length;
@@ -510,7 +510,7 @@ addEventListener('pagehide',()=>{if(active){writeDraft();navigator.sendBeacon(ED
 addEventListener('offline',()=>{if(active){writeDraft();queueDeliveryEvent('offline',{action_name:'network'});$('saveState').textContent='محفوظ على الجهاز — الاتصال منقطع';}});
 addEventListener('online',()=>{if(active){queueDeliveryEvent('online',{action_name:'network'});$('saveState').textContent='عاد الاتصال — جارٍ المزامنة…';flushDeliveryEvents();save().catch(()=>{});retryPendingFinish();}});
 addEventListener('nafes:edge-retry',event=>{if(!active)return;const d=event.detail||{};if(d.phase==='retry')queueDeliveryEvent('retry',d);else if(d.phase==='recovered')queueDeliveryEvent('recovered',d);else if(d.phase==='failed')queueDeliveryEvent('request_failed',d);});
-setInterval(()=>{if(active)save().catch(()=>{});},15000);setInterval(()=>{if(active&&readDraft()?.finish_requested)retryPendingFinish();},10000);setInterval(watermark,10000);
+setInterval(()=>{if(active&&navigator.onLine&&!deliveryJob&&!transitionPending&&!saveRunning)save().catch(()=>{});},15000+Math.floor(Math.random()*5000));setInterval(()=>{if(active&&readDraft()?.finish_requested)retryPendingFinish();},10000);setInterval(watermark,10000);
 $('calcButton').onclick=()=>$('calculator').showModal();$('calcClose').onclick=()=>$('calculator').close();$('calcGo').onclick=()=>{const a=Number($('calcA').value),b=Number($('calcB').value),op=$('calcOp').value;const v=op==='+'?a+b:op==='−'?a-b:op==='×'?a*b:b===0?NaN:a/b;$('calcResult').textContent=Number.isFinite(v)?ar(v):'لا يمكن القسمة على صفر';};
 let infoLoading=false;
 // assessment_info is a read: retry transient failures by itself so a slow school network does not need a manual retry.
