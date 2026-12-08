@@ -1980,6 +1980,10 @@ async function teacherPaperReviewSave(db:any,b:Row,owner:Row){
   return{ok:true,review_id:reviewId,assessment_id:assessment.id,subjects,saved_count:saved.length,saved_sheet_ids:prepared.map((p:Row)=>p.sheet_id),results:saved};
 }
 
+function isBlankOnlineReviewCandidate(a:Row):boolean{
+ const cfg=a.config||{};
+ return !!a.submitted_at&&a.is_demo!==true&&a.score===0&&Object.keys(a.answers||{}).length===0&&!String(a.session_id||'').startsWith('paper:')&&!Object.hasOwn(cfg,'paper_model')&&cfg.paper_review!==true&&!Object.hasOwn(cfg,'paper_review_id');
+}
 export async function handleAssessments(db:any,req:Request,b:Row):Promise<Row> {
  if(String(b.action).startsWith('assessment_'))return await studentAction(db,b);
  const owner=await teacher(db,req);
@@ -2000,6 +2004,20 @@ export async function handleAssessments(db:any,req:Request,b:Row):Promise<Row> {
  if(b.action==='teacher_students_bulk_import'){assertMainAccount(owner);return await teacherStudentsBulkImport(db,b);}
  if(b.action==='teacher_student_hard_delete'){assertMainAccount(owner);return await teacherStudentHardDelete(db,b);}
  if(b.action==='teacher_attempt_delete')return await teacherAttemptDelete(db,b,owner);
+ if(b.action==='teacher_blank_attempt_review'){
+  const t=await manageablePublishedTest(db,b.test_id,owner);
+  const candidates:Row[]=[];
+  for(let start=0;;start+=250){
+    const rows=must(await db.from('nafes_assessment_attempts').select('id,student_id,student_name,class_name,started_at,expires_at,submitted_at,score,answers,config,session_id,is_demo').eq('assessment_id',t.id).eq('score',0).eq('is_demo',false).not('submitted_at','is',null).order('id').range(start,start+249));
+    for(const a of rows||[]){
+      if(!isBlankOnlineReviewCandidate(a))continue;
+      const elapsed=Math.max(0,Math.round((Date.parse(a.submitted_at)-Date.parse(a.started_at))/1000));
+      candidates.push({attempt_id:a.id,student_id:a.student_id,student_name:a.student_name,class_name:a.class_name,submitted_at:a.submitted_at,elapsed_seconds:elapsed,reason:elapsed<10?'instant_blank':Date.parse(a.submitted_at)>=Date.parse(a.expires_at)?'expired_blank':'blank'});
+    }
+    if(!rows||rows.length<250)break;
+  }
+  return {ok:true,title:t.title,candidates};
+ }
  if(b.action==='teacher_portal_list'){
   let q=db.from('nafes_assessments').select('id,short_code,title,kind,config').eq('status','published').order('published_at',{ascending:false}).limit(250);
   if(teacherScope(owner)!=='all')q=q.eq('owner_id',owner.id);
