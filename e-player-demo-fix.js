@@ -16,6 +16,7 @@ function draftKeyFor(id){return legacyDraftKey+'_'+String(id||'');}
 const activity=window.NafesActivity?.create({url:EDGE,now:()=>examNow(),isActive:()=>active&&!state?.submitted&&examNow()>=Date.parse(state?.section_started_at)&&examNow()<Date.parse(state?.expires_at),payload:()=>state?.attempt_id&&access?{action:'assessment_timing',code,session_id:session,attempt_id:state.attempt_id,access_token:access}:null});
 async function api(action,body={}){const ctrl=new AbortController(),timeoutMs=action==='assessment_finish'||action==='assessment_advance'?60000:action==='assessment_save'?45000:action==='assessment_info'?15000:action==='assessment_event'?6000:30000,timeout=setTimeout(()=>ctrl.abort(),timeoutMs);try{const r=await fetch(EDGE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,code,session_id:session,...body}),signal:ctrl.signal});const d=await r.json();if(!r.ok||d.error){activity?.failure(r.status);const err=new Error(d.error||'تعذر إتمام الطلب.');err.status=r.status;throw err;}if(d.server_now&&Number.isFinite(Date.parse(d.server_now)))serverAnchor={time:Date.parse(d.server_now),tick:performance.now()};return d;}catch(e){activity?.failure();const wrapped=new Error(e.name==='AbortError'?(action==='assessment_info'?'تأخر تحميل بيانات الاختبار. اضغط إعادة المحاولة؛ لم يبدأ الاختبار بعد.':'تأخر الاتصال. إجاباتك محفوظة على الجهاز وسيعاد إرسالها تلقائيًا عند استقرار الاتصال.'):(e instanceof TypeError?'تعذر الاتصال بالخادم. تحقق من الشبكة؛ ستتم إعادة محاولة الحفظ عند استقرار الاتصال.':e.message));if(e.status)wrapped.status=e.status;throw wrapped;}finally{clearTimeout(timeout);}}
 function authBody(){return {attempt_id:state?.attempt_id,access_token:access,answers:{...answers},cursor,expected_section:Number(state?.current_section||0)};}
+function pendingAnswerChanges(local,confirmed){return Object.fromEntries(Object.entries(local||{}).filter(([id,value])=>confirmed?.[id]!==value));}
 async function claim(){const settings=info?.settings||{};if(settings.lock_session!==true||locked)return true;if(navigator.locks){let resolve;const p=new Promise(r=>resolve=r);navigator.locks.request('nafes:'+code+':'+session,{ifAvailable:true},async lock=>{if(!lock){resolve(false);return;}locked=true;resolve(true);await new Promise(r=>lockRelease=r);});if(!await p)throw new Error('هذا الاختبار مفتوح في تبويب آخر على الجهاز. أكمله هناك.');}return true;}
 function parseDraft(raw){try{return JSON.parse(raw||'null');}catch(_){return null;}}
 function draftUsable(d,attemptId){
@@ -196,7 +197,7 @@ function restoreIdentity(){try{
  }
  return !!demo;
 }catch(_){return false;} }
-async function resumeAttempt(){const saved=readResume();if(!saved)return false;try{await claim();access=saved.access_token;state={attempt_id:saved.attempt_id};const d=await api('assessment_resume',{attempt_id:saved.attempt_id,access_token:saved.access_token});state={...state,...d};access=d.access_token||access;answers=d.answers||{};cursor=d.cursor||0;const recoveredDraft=await restoreDraft();saveLocal();if(state.submitted){showResult(state);}else{render();clearInterval(timer);timer=setInterval(tick,1000);if(recoveredDraft?.finish_requested)queueMicrotask(retryPendingFinish);}$('message').textContent='';return true;}catch(e){
+async function resumeAttempt(){const saved=readResume();if(!saved)return false;try{await claim();access=saved.access_token;state={attempt_id:saved.attempt_id};const d=await api('assessment_resume',{attempt_id:saved.attempt_id,access_token:saved.access_token});state={...state,...d};access=d.access_token||access;answers={...(d.answers||{})};cursor=d.cursor||0;const recoveredDraft=await restoreDraft();saveLocal();if(state.submitted){showResult(state);}else{render();clearInterval(timer);timer=setInterval(tick,1000);if(recoveredDraft?.finish_requested)queueMicrotask(retryPendingFinish);}$('message').textContent='';return true;}catch(e){
   // Only a definitive server refusal invalidates the saved resume record. A timeout / network / 5xx failure keeps it, so the next
   // reload can resume the same attempt, and no half-initialised attempt or token is left behind in memory.
   const status=Number(e?.status)||0,definitive=status>=400&&status<500&&![408,425,429].includes(status);
@@ -215,7 +216,7 @@ async function startDemoDirect(){
   await claim();
   state=await api('assessment_start',{demo_code:demoAccessCode});
   access=state.access_token||'';
-  answers=state.answers||{};
+  answers={...(state.answers||{})};
   cursor=state.cursor||0;
   clearDraft();
   saveLocal();
@@ -272,11 +273,12 @@ async function drainSaveQueue(){
  saveRunning=true;
  try{
   while(saveQueue.length){
-   const job=saveQueue.shift(),{action,payload,delivery}=job;
+   const job=saveQueue.shift(),{action,delivery}=job;let payload=job.payload;
    try{
     if(!active&&action!=='assessment_resume'){job.resolve(state);continue;}
     // Old subject requests must never overwrite the next subject's answers or cursor.
     if(payload.attempt_id!==state?.attempt_id||payload.expected_section!==Number(state.current_section||0)){job.resolve(state);continue;}
+    if(action==='assessment_save'&&state.settings?.allow_back===true){payload={...payload,answers:pendingAnswerChanges(answers,state.answers),cursor};}
     if(!navigator.onLine)throw new Error('الاتصال منقطع. إجاباتك محفوظة على الجهاز؛ أعد المحاولة عند عودة الاتصال.');
     if(delivery||!deliveryJob)$('saveState').textContent=delivery?'جارٍ تأكيد التسليم مع الخادم…':'جارٍ الحفظ…';
     const d=await api(action,payload);
@@ -284,14 +286,14 @@ async function drainSaveQueue(){
     state={...state,...d};
     if(delivery&&!d.submitted&&(action==='assessment_finish'||Number(d.current_section)<=payload.expected_section))throw new Error('لم يؤكد الخادم التسليم بعد. إجاباتك محفوظة؛ أعد محاولة التسليم.');
     if(d.submitted){
-     answers=d.answers||answers;
+     answers={...(d.answers||answers)};
      showResult(d);
     }else{
      if(d.current_section!==undefined&&(d.current_section!==currentSection||d.cursor!==cursor&&action==='assessment_advance')){
-      answers=d.answers||answers;cursor=d.cursor||0;render();
+      answers={...(d.answers||answers)};cursor=d.cursor||0;render();
      }
      writeDraft({server_version:d.version||state.version||0});
-     if(delivery||!deliveryJob)$('saveState').textContent='تم الحفظ';
+     if(delivery||!deliveryJob)$('saveState').textContent=Object.keys(pendingAnswerChanges(answers,state.answers)).length?'توجد إجابات محفوظة محليًا بانتظار المزامنة':'تم الحفظ';
     }
     if(delivery||!deliveryJob)$('playerError').textContent='';
     flushDeliveryEvents();
@@ -407,7 +409,7 @@ async function beginAssessment(payload,mood){
   try{sessionStorage.setItem('nafes_readiness_'+code,JSON.stringify({mood,recorded_at:Date.now()}));}catch(_){}
   await claim();
   state=await api('assessment_start',{student_name:payload.name,student_no:payload.no,national_id_last3:payload.no,class_name:payload.cls});
-  access=state.access_token||'';answers=state.answers||{};cursor=state.cursor||0;
+  access=state.access_token||'';answers={...(state.answers||{})};cursor=state.cursor||0;
   if(state.recovery_resumed)clearDraft(state.attempt_id);
   const recoveredDraft=await restoreDraft();
   try{sessionStorage.setItem(identityKey,JSON.stringify({name:payload.name,class:payload.cls}));}catch(_){}
@@ -463,7 +465,7 @@ $('identity').onsubmit=e=>{
  openPreExamGate({name,no,cls});
 };
 $('studentNo')?.addEventListener('input',e=>{e.target.value=normalizeDigits(e.target.value).replace(/\D/g,'').slice(0,3);});
-$('questions').onchange=e=>{if(deliveryJob||transitionPending)return;if(!e.target.matches('input[type=radio]'))return;const id=e.target.closest('[data-question]').dataset.question;answers[id]=Number(e.target.value);writeDraft();e.target.closest('.choices').querySelectorAll('.choice').forEach(x=>x.classList.toggle('selected',x.querySelector('input').checked));clearTimeout(saveDelay);saveDelay=setTimeout(()=>save().catch(()=>{}),800+Math.floor(Math.random()*400));$('progress').querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('answered',answers[state.sections[currentSection].questions[Number(b.dataset.go)].id]!==undefined));};
+$('questions').onchange=e=>{if(deliveryJob||transitionPending)return;if(!e.target.matches('input[type=radio]'))return;const id=e.target.closest('[data-question]').dataset.question;answers[id]=Number(e.target.value);writeDraft();e.target.closest('.choices').querySelectorAll('.choice').forEach(x=>x.classList.toggle('selected',x.querySelector('input').checked));clearTimeout(saveDelay);saveDelay=setTimeout(()=>save().catch(()=>{}),state.settings?.allow_back===true?2500+Math.floor(Math.random()*1500):800+Math.floor(Math.random()*400));$('progress').querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('answered',answers[state.sections[currentSection].questions[Number(b.dataset.go)].id]!==undefined));};
 function navigate(n){
  if(!active||deliveryJob||transitionPending)return;
  const section=Number(state.current_section||0),count=state.sections[section].questions.length;
@@ -476,7 +478,7 @@ function navigate(n){
  writeDraft();
  render();
  $('questions').scrollIntoView({behavior:'smooth',block:'start'});
- save().catch(()=>{});
+ if(state.settings?.allow_back===true){saveDelay=setTimeout(()=>save().catch(()=>{}),2500+Math.floor(Math.random()*1500));}else save().catch(()=>{});
 }
 $('next').onclick=()=>navigate(cursor+1);$('prev').onclick=()=>navigate(cursor-1);$('progress').onclick=e=>{const b=e.target.closest('[data-go]');if(b&&state.settings.allow_back)navigate(Number(b.dataset.go));};
 $('review').onclick=()=>{if(deliveryJob||transitionPending)return;const s=state.sections[currentSection];const unanswered=s.questions.map((q,i)=>answers[q.id]===undefined?i:null).filter(i=>i!==null);if(unanswered.length){if(confirm(`لم تجب عن ${ar(unanswered.length)} سؤالًا. الانتقال إلى أول سؤال دون إجابة؟`))navigate(unanswered[0]);}else alert('أجبت عن جميع أسئلة القسم. يمكنك تسليمه.');};
