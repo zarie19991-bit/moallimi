@@ -23,3 +23,8 @@ Read-only production SQL measurement of the 8 December exam: 104 attempts, 6240 
 7. Switch gradually only after acceptance; retain the previous release and rollback path.
 
 No new paid service is authorized by this experiment.
+
+## Disk incident — 2026-12-10
+Production reports 746 MB and the organization is on Free (500 MB database quota). A read-only whole-history distinct/reconstruction query hit PostgreSQL 53100 (temporary-file disk space exhaustion). The project still answers lightweight queries. Stop heavy queries, backfills, additional production DDL and table rewrites until disk headroom and a verified private backup are available. Do not interpret this incident as proof that all client network errors share the same cause.
+
+`worksheet-queue.sql` stages a coalescing, retryable owner-only worksheet queue. It replaces only the worksheet trigger in an isolated restored database, leaving grading and other evidence triggers in place. No worker schedule is installed and SQL has not been executed. Verify output equivalence, failure retries, concurrent updates and queue drain before deployment. The old snapshot project is paused and there is no active development database branch. No paid resources were created.
