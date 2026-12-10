@@ -14,7 +14,7 @@ try{localStorage.removeItem(legacyIdentityKey);}catch(_){}
 const legacyDraftKey=draftKey;
 function draftKeyFor(id){return legacyDraftKey+'_'+String(id||'');}
 const activity=window.NafesActivity?.create({url:EDGE,now:()=>examNow(),isActive:()=>active&&!state?.submitted&&examNow()>=Date.parse(state?.section_started_at)&&examNow()<Date.parse(state?.expires_at),payload:()=>state?.attempt_id&&access?{action:'assessment_timing',code,session_id:session,attempt_id:state.attempt_id,access_token:access}:null});
-async function api(action,body={}){const ctrl=new AbortController(),timeoutMs=action==='assessment_finish'||action==='assessment_advance'?60000:action==='assessment_save'?45000:action==='assessment_info'?15000:30000,timeout=setTimeout(()=>ctrl.abort(),timeoutMs);try{const r=await fetch(EDGE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,code,session_id:session,...body}),signal:ctrl.signal});const d=await r.json();if(!r.ok||d.error){activity?.failure(r.status);const err=new Error(d.error||'تعذر إتمام الطلب.');err.status=r.status;throw err;}if(d.server_now&&Number.isFinite(Date.parse(d.server_now)))serverAnchor={time:Date.parse(d.server_now),tick:performance.now()};return d;}catch(e){activity?.failure();const wrapped=new Error(e.name==='AbortError'?(action==='assessment_info'?'تأخر تحميل بيانات الاختبار. اضغط إعادة المحاولة؛ لم يبدأ الاختبار بعد.':'تأخر الاتصال. إجاباتك محفوظة على الجهاز وسيعاد إرسالها تلقائيًا عند استقرار الاتصال.'):e.message);if(e.status)wrapped.status=e.status;throw wrapped;}finally{clearTimeout(timeout);}}
+async function api(action,body={}){const ctrl=new AbortController(),timeoutMs=action==='assessment_finish'||action==='assessment_advance'?60000:action==='assessment_save'?45000:action==='assessment_info'?15000:action==='assessment_event'?6000:30000,timeout=setTimeout(()=>ctrl.abort(),timeoutMs);try{const r=await fetch(EDGE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,code,session_id:session,...body}),signal:ctrl.signal});const d=await r.json();if(!r.ok||d.error){activity?.failure(r.status);const err=new Error(d.error||'تعذر إتمام الطلب.');err.status=r.status;throw err;}if(d.server_now&&Number.isFinite(Date.parse(d.server_now)))serverAnchor={time:Date.parse(d.server_now),tick:performance.now()};return d;}catch(e){activity?.failure();const wrapped=new Error(e.name==='AbortError'?(action==='assessment_info'?'تأخر تحميل بيانات الاختبار. اضغط إعادة المحاولة؛ لم يبدأ الاختبار بعد.':'تأخر الاتصال. إجاباتك محفوظة على الجهاز وسيعاد إرسالها تلقائيًا عند استقرار الاتصال.'):(e instanceof TypeError?'تعذر الاتصال بالخادم. تحقق من الشبكة؛ ستتم إعادة محاولة الحفظ عند استقرار الاتصال.':e.message));if(e.status)wrapped.status=e.status;throw wrapped;}finally{clearTimeout(timeout);}}
 function authBody(){return {attempt_id:state?.attempt_id,access_token:access,answers:{...answers},cursor,expected_section:Number(state?.current_section||0)};}
 async function claim(){const settings=info?.settings||{};if(settings.lock_session!==true||locked)return true;if(navigator.locks){let resolve;const p=new Promise(r=>resolve=r);navigator.locks.request('nafes:'+code+':'+session,{ifAvailable:true},async lock=>{if(!lock){resolve(false);return;}locked=true;resolve(true);await new Promise(r=>lockRelease=r);});if(!await p)throw new Error('هذا الاختبار مفتوح في تبويب آخر على الجهاز. أكمله هناك.');}return true;}
 function parseDraft(raw){try{return JSON.parse(raw||'null');}catch(_){return null;}}
@@ -128,22 +128,25 @@ function queueDeliveryEvent(event_type,detail={}){
 async function flushDeliveryEvents(){
  if(telemetryFlushing||!access||!state?.attempt_id||!navigator.onLine)return;
  telemetryFlushing=true;
+ const attemptId=state.attempt_id,token=access;
  try{
-  let q=readDeliveryQueue(),guard=0;
-  while(q.length&&guard<20&&access&&state?.attempt_id){
-   guard++;
-   const ev=q[0];
-   if(ev.attempt_id!==state.attempt_id){q.shift();writeDeliveryQueue(q);continue;}
+  for(let guard=0;guard<10&&navigator.onLine&&state?.attempt_id===attemptId&&access===token;guard++){
+   if(deliveryJob||saveRunning||transitionPending)break;
+   const ev=readDeliveryQueue().find(x=>x.attempt_id===attemptId);
+   if(!ev)break;
+   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),5000);
    try{
     const r=await fetch(EDGE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      action:'assessment_delivery_event',code,session_id:session,attempt_id:state.attempt_id,access_token:access,...ev
-    })});
+      action:'assessment_delivery_event',code,session_id:session,attempt_id:attemptId,access_token:token,...ev
+    }),signal:ctrl.signal});
     if(!r.ok)break;
-    q.shift();writeDeliveryQueue(q);
-   }catch(_){break;}
+    // Remove only the acknowledged event; preserve events appended while fetch was in flight.
+    writeDeliveryQueue(readDeliveryQueue().filter(x=>x.client_event_id!==ev.client_event_id));
+   }catch(_){break;}finally{clearTimeout(timeout);}
   }
  }finally{telemetryFlushing=false;}
 }
+
 function markFinishIntent(){
  activity?.event('submit_intent');
  writeDraft({finish_requested:true,finish_requested_at:Date.now(),auto_expiry:false});
@@ -515,7 +518,7 @@ addEventListener('pagehide',()=>{if(active){writeDraft();navigator.sendBeacon(ED
 addEventListener('offline',()=>{if(active){writeDraft();queueDeliveryEvent('offline',{action_name:'network'});$('saveState').textContent='محفوظ على الجهاز — الاتصال منقطع';}});
 addEventListener('online',()=>{if(active){queueDeliveryEvent('online',{action_name:'network'});$('saveState').textContent='عاد الاتصال — جارٍ المزامنة…';flushDeliveryEvents();save().catch(()=>{});retryPendingFinish();}});
 addEventListener('nafes:edge-retry',event=>{if(!active)return;const d=event.detail||{};if(d.phase==='retry')queueDeliveryEvent('retry',d);else if(d.phase==='recovered')queueDeliveryEvent('recovered',d);else if(d.phase==='failed')queueDeliveryEvent('request_failed',d);});
-setInterval(()=>{if(active&&navigator.onLine&&!deliveryJob&&!transitionPending&&!saveRunning)save().catch(()=>{});},15000+Math.floor(Math.random()*5000));setInterval(()=>{if(active&&readDraft()?.finish_requested)retryPendingFinish();},10000);setInterval(watermark,10000);
+setInterval(()=>{if(active&&navigator.onLine&&!deliveryJob&&!transitionPending&&!saveRunning)save().catch(()=>{});},15000+Math.floor(Math.random()*5000));setInterval(()=>{if(active&&readDraft()?.finish_requested)retryPendingFinish();},10000);setInterval(watermark,10000);setInterval(()=>{if(active&&!saveRunning&&!deliveryJob&&!transitionPending&&navigator.onLine)flushDeliveryEvents();},12000+Math.floor(Math.random()*4000));
 $('calcButton').onclick=()=>$('calculator').showModal();$('calcClose').onclick=()=>$('calculator').close();$('calcGo').onclick=()=>{const a=Number($('calcA').value),b=Number($('calcB').value),op=$('calcOp').value;const v=op==='+'?a+b:op==='−'?a-b:op==='×'?a*b:b===0?NaN:a/b;$('calcResult').textContent=Number.isFinite(v)?ar(v):'لا يمكن القسمة على صفر';};
 let infoLoading=false;
 // assessment_info is a read: retry transient failures by itself so a slow school network does not need a manual retry.
