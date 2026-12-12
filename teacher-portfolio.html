@@ -56,20 +56,48 @@
         ::-webkit-scrollbar-thumb:hover { background: #475569; }
         
         .print-only { display: none; }
+        /* A4 report: separate from the interactive dashboard. */
+        .portfolio-print { display: none; }
         @media print {
-            @page { size: A4; margin: 14mm 12mm 16mm; }
-            .no-print { display: none !important; }
-            .print-only { display: block !important; }
-            body { background: white !important; color: #0f172a !important; font-size: 11pt; }
-            main { max-width: none !important; padding: 0 !important; }
-            section { break-inside: avoid; margin-bottom: 10mm !important; }
-            .print-card { border: 1px solid #cbd5e1 !important; page-break-inside: avoid; background: white !important; color: #0f172a !important; box-shadow: none !important; }
-            .print-card * { text-shadow: none !important; }
-            .print-text-dark, h1, h2, h3, h4 { color: #0f172a !important; }
-            .print-text-muted, p, span { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .print-page-break { break-before: page; }
-            .print-footer { position: fixed; bottom: -10mm; left: 0; right: 0; text-align: center; font-size: 9pt; color: #64748b; }
-            .print-footer::after { content: "صفحة " counter(page); }
+            @page { size: A4 portrait; margin: 15mm 15mm 17mm; 
+                @bottom-center { content: "صفحة " counter(page); font-size: 9pt; color: #475569; }
+            }
+            html, body { background: #fff !important; color: #172b32 !important; height: auto !important; min-height: 0 !important; }
+            body > :not(main), main > :not(.portfolio-print) { display: none !important; }
+            main { max-width: none !important; width: auto !important; padding: 0 !important; margin: 0 !important; }
+            .portfolio-print { display: block !important; margin: 0 !important; direction: rtl; font-family: Tajawal, Arial, sans-serif; font-size: 11pt; line-height: 1.65; color: #172b32; overflow: visible; }
+            .portfolio-print *, .portfolio-print *::before, .portfolio-print *::after { box-sizing: border-box; box-shadow: none !important; text-shadow: none !important; }
+            .portfolio-print h1, .portfolio-print h2, .portfolio-print h3, .portfolio-print p { margin: 0; }
+            .portfolio-print h1 { font-size: 30pt; line-height: 1.3; color: #125d56; font-weight: 800; }
+            .portfolio-print h2 { font-size: 17pt; line-height: 1.4; color: #125d56; font-weight: 800; border-bottom: 1.5pt solid #15776b; padding-bottom: 2.5mm; margin-bottom: 4mm; break-after: avoid; }
+            .portfolio-print h3 { font-size: 12pt; font-weight: 700; color: #125d56; break-after: avoid; margin-bottom: 2mm; }
+            .portfolio-print p { white-space: pre-wrap; overflow-wrap: anywhere; orphans: 3; widows: 3; }
+            .pp-cover { min-height: 248mm; border: 1.2pt solid #15776b; padding: 15mm 12mm; display: flex; flex-direction: column; text-align: center; justify-content: space-between; break-after: page; }
+            .pp-official { font-weight: 700; line-height: 1.7; }
+            .pp-cover-main { border-block: 1pt solid #b6d0c9; padding: 13mm 0; }
+            .pp-cover-name { font-size: 19pt; font-weight: 700; margin-top: 8mm !important; }
+            .pp-kicker { color: #125d56; font-weight: 700; font-size: 10pt; letter-spacing: 0; }
+            .pp-year { font-weight: 700; font-size: 13pt; margin-top: 3mm !important; }
+            .pp-section { margin: 0 0 8mm; }
+            .pp-newpage { break-before: page; }
+            .pp-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 3mm 0; font-size: 10.5pt; }
+            .pp-table th, .pp-table td { border: .65pt solid #b7c8c7; padding: 2.5mm; text-align: right; vertical-align: top; overflow-wrap: anywhere; }
+            .pp-table th { color: #125d56; background: #edf5f2; font-weight: 700; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+            .pp-table thead { display: table-header-group; }
+            .pp-table tr { break-inside: avoid; }
+            .pp-schedule th, .pp-schedule td { text-align: center; padding: 2mm 1mm; font-size: 9pt; }
+            .pp-toc td:first-child { width: 12mm; text-align: center; font-weight: 700; color: #125d56; }
+            .pp-label { color: #475569; font-size: 9.5pt; }
+            .pp-copy { margin-bottom: 4mm; }
+            .pp-category { margin-top: 6mm; }
+            .pp-evidence { border: .7pt solid #b7c8c7; border-right: 2pt solid #15776b; padding: 4mm; margin: 0 0 4mm; break-inside: auto; }
+            .pp-evidence h3 { margin-bottom: 1mm; }
+            .pp-meta { font-size: 9.5pt; color: #475569; margin-bottom: 2mm !important; }
+            .pp-image { display: block; width: auto; max-width: 100%; max-height: 110mm; height: auto; object-fit: contain; margin: 3mm auto 1mm; break-inside: avoid; }
+            .pp-image-wrap { break-inside: avoid; }
+            .pp-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 15mm; text-align: center; margin-top: 12mm; break-inside: avoid; }
+            .pp-line { height: 16mm; border-bottom: .75pt solid #64748b; margin-bottom: 3mm; }
+            .pp-approval { break-inside: avoid; }
         }
     </style>
 </head>
@@ -601,6 +629,104 @@
             <div class="grid grid-cols-2 gap-16 text-center text-sm">
                 <div class="space-y-8"><strong>المعلم</strong><div class="border-b border-slate-400 h-8"></div><div x-text="teacher.name"></div></div>
                 <div class="space-y-8"><strong>مدير المدرسة</strong><div class="border-b border-slate-400 h-8"></div><div>التوقيع والختم</div></div>
+            </div>
+        </div>
+
+
+        <!-- Independent A4 layout. The same accessReady gate protects this report. -->
+        <div class="portfolio-print" x-cloak>
+            <div class="pp-cover">
+                <div class="pp-official">المملكة العربية السعودية<br>وزارة التعليم<br><span x-text="teacher.eduDept"></span><br><span x-text="teacher.school"></span></div>
+                <div class="pp-cover-main">
+                    <div class="pp-kicker">التوثيق المهني وشواهد الأداء</div>
+                    <h1>ملف إنجاز المعلم</h1>
+                    <p class="pp-cover-name" x-text="teacher.name"></p>
+                    <p x-text="teacher.subject"></p>
+                    <p x-text="teacher.stage"></p>
+                    <p class="pp-year" x-text="teacher.academicYear"></p>
+                </div>
+                <div class="pp-label">ملف مهني يوثق الممارسات التعليمية والشواهد والتطوير المستمر</div>
+            </div>
+
+            <div class="pp-section">
+                <h2>فهرس المحتويات</h2>
+                <table class="pp-table pp-toc"><tbody>
+                    <tr><td>١</td><td>البيانات المهنية</td></tr>
+                    <tr><td>٢</td><td>الفلسفة التربوية والرؤية والرسالة</td></tr>
+                    <tr><td>٣</td><td>الجدول المدرسي الأسبوعي</td></tr>
+                    <tr><td>٤</td><td>شواهد الإنجاز</td></tr>
+                    <tr x-show="analytics.enabled"><td>٥</td><td>تحليل النتائج ونواتج التعلم</td></tr>
+                    <tr><td x-text="analytics.enabled ? '٦' : '٥'"></td><td>التطوير المهني</td></tr>
+                    <tr><td x-text="analytics.enabled ? '٧' : '٦'"></td><td>اعتماد ملف الإنجاز</td></tr>
+                </tbody></table>
+            </div>
+            <div class="pp-section">
+                <h2>١ | البيانات المهنية</h2>
+                <table class="pp-table"><tbody>
+                    <tr><th>اسم المعلم</th><td x-text="teacher.name || '—'"></td></tr>
+                    <tr><th>المادة</th><td x-text="teacher.subject || '—'"></td></tr>
+                    <tr><th>المدرسة</th><td x-text="teacher.school || '—'"></td></tr>
+                    <tr><th>المرحلة والصفوف</th><td x-text="teacher.stage || '—'"></td></tr>
+                    <tr><th>الرتبة المهنية</th><td x-text="teacher.rank || '—'"></td></tr>
+                    <tr><th>الحصص الأسبوعية</th><td x-text="teacher.weeklyClasses"></td></tr>
+                    <tr><th>العام الدراسي</th><td x-text="teacher.academicYear || '—'"></td></tr>
+                </tbody></table>
+            </div>
+            <div class="pp-section pp-newpage">
+                <h2>٢ | الفلسفة التربوية والرؤية والرسالة</h2>
+                <div class="pp-copy"><h3>الفلسفة التربوية</h3><p x-text="teacher.philosophy || 'لم تُضف بعد.'"></p></div>
+                <div class="pp-copy"><h3>الرؤية</h3><p x-text="teacher.vision || 'لم تُضف بعد.'"></p></div>
+                <div class="pp-copy"><h3>الرسالة</h3><p x-text="teacher.mission || 'لم تُضف بعد.'"></p></div>
+                <div class="pp-copy"><h3>الميثاق الأخلاقي والتوجيهات</h3><p>الالتزام بأخلاقيات مهنة التعليم، ومراعاة الفروق الفردية، وتعزيز قيم المواطنة والانتماء الوطني، والتطوير المستمر لمهارات التدريس الرقمية.</p></div>
+            </div>
+            <div class="pp-section">
+                <h2>٣ | الجدول المدرسي الأسبوعي</h2>
+                <table class="pp-table pp-schedule">
+                    <thead><tr><th>اليوم</th><th>الأولى</th><th>الثانية</th><th>الثالثة</th><th>الرابعة</th><th>الخامسة</th><th>السادسة</th><th>السابعة</th></tr></thead>
+                    <tbody><template x-for="(day, di) in schedule" :key="di"><tr><th x-text="day.dayName"></th><template x-for="(period, pi) in day.periods" :key="pi"><td><div x-text="period ? (periodClass(period) || '—') : '—'"></div><div x-show="period && periodType(period) === 'class'" x-text="periodSubject(period)"></div></td></template></tr></template></tbody>
+                </table>
+            </div>
+            <div class="pp-section pp-newpage">
+                <h2>٤ | شواهد الإنجاز</h2>
+                <p class="pp-meta" x-text="'عدد الشواهد الفعلية: ' + visibleAchievements.filter(a => !a.isSample).length"></p>
+                <p x-show="!visibleAchievements.some(a => !a.isSample)">لا توجد شواهد فعلية مضافة حتى الآن.</p>
+                <template x-for="group in [...categories, {id:'__other',name:'شواهد أخرى'}]" :key="group.id">
+                    <div class="pp-category" x-show="visibleAchievements.some(a => !a.isSample && (group.id === '__other' ? !categories.some(c => c.id === a.category) : a.category === group.id))">
+                        <h3 x-text="group.name"></h3>
+                        <template x-for="item in visibleAchievements.filter(a => !a.isSample && (group.id === '__other' ? !categories.some(c => c.id === a.category) : a.category === group.id))" :key="item.id">
+                            <article class="pp-evidence">
+                                <h3 x-text="item.title"></h3>
+                                <p class="pp-meta" x-text="[item.date,item.organization].filter(Boolean).join(' | ')"></p>
+                                <p x-show="item.summary" x-text="item.summary"></p>
+                                <p x-show="item.details" x-text="item.details"></p>
+                                <template x-if="achievementPreview(item)"><div class="pp-image-wrap"><img class="pp-image" :src="achievementPreview(item)" :alt="item.title" @error="$event.target.style.display='none'; $event.target.nextElementSibling.hidden=false"><p hidden class="pp-label">تعذر عرض صورة الشاهد؛ يمكن مراجعتها من الملف الإلكتروني.</p></div></template>
+                                <p class="pp-label" x-show="item.filePath || item.fileName || item.fileUrl || item.externalUrl" x-text="'مرفق إلكتروني' + (item.fileName ? ': ' + item.fileName : '') + (item.fileType === 'application/pdf' ? ' (PDF؛ يُراجع من الملف الإلكتروني)' : '')"></p>
+                            </article>
+                        </template>
+                    </div>
+                </template>
+            </div>
+            <div class="pp-section pp-newpage" x-show="analytics.enabled">
+                <h2>٥ | تحليل النتائج ونواتج التعلم</h2>
+                <table class="pp-table"><tbody>
+                    <tr><th>نسبة النجاح</th><td x-text="analytics.passRate + '%'"></td><th>نسبة التفوق</th><td x-text="analytics.excellentRate + '%'"></td></tr>
+                    <tr><th>المستفيدون من العلاج</th><td x-text="analytics.remedialStudents"></td><th>الإثراء / الموهوبون</th><td x-text="analytics.giftedStudents"></td></tr>
+                    <tr x-show="Number(analytics.beforeRate)>0 || Number(analytics.afterRate)>0"><th>قبل المعالجة</th><td x-text="analytics.beforeRate + '%'"></td><th>بعد المعالجة</th><td x-text="analytics.afterRate + '%'"></td></tr>
+                    <tr x-show="Number(analytics.beforeRate)>0 || Number(analytics.afterRate)>0"><th>مقدار التحسن</th><td colspan="3" x-text="analyticsImprovement + ' نقطة مئوية'"></td></tr>
+                </tbody></table>
+                <div class="pp-copy"><h3>ملخص الخطة العلاجية والإثرائية</h3><p x-text="analytics.summaryText"></p><p class="pp-label" x-show="analytics.sourceNote" x-text="'مصدر البيانات: ' + analytics.sourceNote"></p></div>
+            </div>
+            <div class="pp-section pp-newpage">
+                <h2 x-text="(analytics.enabled ? '٦' : '٥') + ' | التطوير المهني'"></h2>
+                <p x-show="!visibleTrainingHistory.some(t => !t.isSample)">لا توجد دورات فعلية مسجلة حتى الآن.</p>
+                <table class="pp-table" x-show="visibleTrainingHistory.some(t => !t.isSample)">
+                    <thead><tr><th style="width:19%">التاريخ</th><th style="width:39%">الدورة / الورشة</th><th>الجهة المنظمة</th><th style="width:15%">الساعات</th></tr></thead>
+                    <tbody><template x-for="(item, i) in visibleTrainingHistory.filter(t => !t.isSample)" :key="i"><tr><td x-text="item.date"></td><td x-text="item.course"></td><td x-text="item.provider"></td><td x-text="item.hours"></td></tr></template></tbody>
+                </table>
+            </div>
+            <div class="pp-section pp-approval">
+                <h2 x-text="(analytics.enabled ? '٧' : '٦') + ' | اعتماد ملف الإنجاز'"></h2>
+                <div class="pp-sign"><div><strong>المعلم</strong><div class="pp-line"></div><p x-text="teacher.name"></p></div><div><strong>مدير المدرسة</strong><div class="pp-line"></div><p>التوقيع والختم</p></div></div>
             </div>
         </div>
 
@@ -1265,12 +1391,16 @@
                 openIndex(){ this.showIndexModal=true; },
                 closeIndex(){ this.showIndexModal=false; },
                 handleAdminButton(){ if(this.adminUnlocked){ this.editMode=!this.editMode; } else { this.unlockAdmin(); } },
-                printPage(){
-                    this.printMode=true;
-                    this.$nextTick(()=>{
-                        window.print();
-                        setTimeout(()=>{this.printMode=false;},600);
-                    });
+                async printPage(){
+                    if(!this.accessReady) return;
+                    await this.$nextTick();
+                    const images=Array.from(document.querySelectorAll('.portfolio-print img'));
+                    const ready=Promise.allSettled([
+                        document.fonts ? document.fonts.ready : Promise.resolve(),
+                        ...images.map(img=>img.decode ? img.decode() : Promise.resolve())
+                    ]);
+                    await Promise.race([ready,new Promise(resolve=>setTimeout(resolve,2500))]);
+                    if(this.accessReady) window.print();
                 },
                 periodClass(period){ return period && period.class ? period.class : ''; },
                 periodSubject(period){ return period && period.subject ? period.subject : ''; },
