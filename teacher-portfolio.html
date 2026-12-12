@@ -72,14 +72,14 @@
             .portfolio-print h2 { font-size: 17pt; line-height: 1.4; color: #125d56; font-weight: 800; border-bottom: 1.5pt solid #15776b; padding-bottom: 2.5mm; margin-bottom: 4mm; break-after: avoid; }
             .portfolio-print h3 { font-size: 12pt; font-weight: 700; color: #125d56; break-after: avoid; margin-bottom: 2mm; }
             .portfolio-print p { white-space: pre-wrap; overflow-wrap: anywhere; orphans: 3; widows: 3; }
-            .pp-cover { min-height: 248mm; border: 1.2pt solid #15776b; padding: 15mm 12mm; display: flex; flex-direction: column; text-align: center; justify-content: space-between; break-after: page; }
+            .pp-cover { min-height: 242mm; border: 1.2pt solid #15776b; padding: 15mm 12mm; display: flex; flex-direction: column; text-align: center; justify-content: space-between; break-after: page; }
             .pp-official { font-weight: 700; line-height: 1.7; }
             .pp-cover-main { border-block: 1pt solid #b6d0c9; padding: 13mm 0; }
             .pp-cover-name { font-size: 19pt; font-weight: 700; margin-top: 8mm !important; }
             .pp-kicker { color: #125d56; font-weight: 700; font-size: 10pt; letter-spacing: 0; }
             .pp-year { font-weight: 700; font-size: 13pt; margin-top: 3mm !important; }
-            .pp-section { margin: 0 0 8mm; }
-            .pp-newpage { break-before: page; }
+            .pp-section { margin: 0 0 6mm; }
+            .pp-newpage { break-before: auto; }
             .pp-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 3mm 0; font-size: 10.5pt; }
             .pp-table th, .pp-table td { border: .65pt solid #b7c8c7; padding: 2.5mm; text-align: right; vertical-align: top; overflow-wrap: anywhere; }
             .pp-table th { color: #125d56; background: #edf5f2; font-weight: 700; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -699,7 +699,7 @@
                                 <p class="pp-meta" x-text="[item.date,item.organization].filter(Boolean).join(' | ')"></p>
                                 <p x-show="item.summary" x-text="item.summary"></p>
                                 <p x-show="item.details" x-text="item.details"></p>
-                                <template x-if="achievementPreview(item)"><div class="pp-image-wrap"><img class="pp-image" :src="achievementPreview(item)" :alt="item.title" @error="$event.target.style.display='none'; $event.target.nextElementSibling.hidden=false"><p hidden class="pp-label">تعذر عرض صورة الشاهد؛ يمكن مراجعتها من الملف الإلكتروني.</p></div></template>
+                                <template x-if="achievementPreview(item)"><div class="pp-image-wrap"><img class="pp-image" x-bind="{ src: achievementPreview(item), alt: item.title }" @error="$event.target.style.display='none'; $event.target.nextElementSibling.hidden=false"><p hidden class="pp-label">تعذر عرض صورة الشاهد؛ يمكن مراجعتها من الملف الإلكتروني.</p></div></template>
                                 <p class="pp-label" x-show="item.filePath || item.fileName || item.fileUrl || item.externalUrl" x-text="'مرفق إلكتروني' + (item.fileName ? ': ' + item.fileName : '') + (item.fileType === 'application/pdf' ? ' (PDF؛ يُراجع من الملف الإلكتروني)' : '')"></p>
                             </article>
                         </template>
