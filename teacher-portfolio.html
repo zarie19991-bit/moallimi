@@ -464,7 +464,7 @@
                     <p class="text-xs sm:text-sm text-slate-400 mt-1">وثائق ومواثيق الأداء، التحضير، التطوير المهني، ونواتج التعلم</p>
                 </div>
 
-                <div x-show="editMode" class="flex flex-wrap gap-2 no-print"><button x-show="editMode" @click="openBulkCertificates()" class="no-print bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center gap-2 shadow-lg"><i class="fa-solid fa-layer-group"></i> رفع شهادات متعددة</button>
+                <div x-show="editMode" class="flex flex-wrap gap-2 no-print"><button x-show="editMode" @click="openBulkCertificates(selectedCategory)" class="no-print bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center gap-2 shadow-lg"><i class="fa-solid fa-layer-group"></i> رفع شواهد متعددة</button>
                 <button x-show="editMode" @click="openAddAchievementModal()" class="no-print bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center gap-2 shadow-lg">
                     <i class="fa-solid fa-plus-circle"></i>
                     إضافة شاهد تعليمي جديد
@@ -479,13 +479,13 @@
                     جميع الشواهد (<span x-text="visibleAchievements.length"></span>)
                 </button>
                 <template x-for="cat in categories" :key="cat.id">
-                    <button @click="selectCategory(cat.id)" 
+                    <div class="inline-flex items-stretch gap-1"><button @click="selectCategory(cat.id)" 
                             :class="selectedCategory === cat.id ? 'bg-teal-600 text-white shadow-lg' : 'bg-slate-900 text-slate-400 hover:bg-slate-800 border border-slate-800'"
                             class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5">
                         <i :class="cat.icon" class="text-xs"></i>
                         <span x-text="cat.name"></span>
                         <span class="opacity-60 text-xs" x-text="'(' + getCategoryCount(cat.id) + ')'"></span>
-                    </button>
+                    </button><button x-show="editMode" type="button" @click="openBulkCertificates(cat.id)" :title="'رفع شواهد متعددة — '+cat.name" :aria-label="'رفع شواهد متعددة — '+cat.name" class="text-teal-300 bg-teal-950/40 border border-teal-800 rounded-xl px-3 hover:bg-teal-800 hover:text-white no-print"><i class="fa-solid fa-cloud-arrow-up"></i></button></div>
                 </template>
             </div>
 
@@ -605,7 +605,7 @@
                     <i class="fa-solid fa-graduation-cap text-teal-400"></i>
                     سجل التطوير المهني والورش التدريبية
                 </h3>
-                <div x-show="editMode" class="flex flex-wrap gap-2 no-print"><button x-show="editMode" @click="openBulkCertificates()" class="no-print bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center gap-2 shadow-lg"><i class="fa-solid fa-layer-group"></i> رفع شهادات متعددة</button><button x-show="editMode" @click="openTrainingModal()" class="no-print text-xs font-bold bg-amber-500 text-slate-950 px-3 py-1.5 rounded-xl">
+                <div x-show="editMode" class="flex flex-wrap gap-2 no-print"><button x-show="editMode" @click="openBulkCertificates('dev')" class="no-print bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center gap-2 shadow-lg"><i class="fa-solid fa-layer-group"></i> رفع شهادات متعددة</button><button x-show="editMode" @click="openTrainingModal()" class="no-print text-xs font-bold bg-amber-500 text-slate-950 px-3 py-1.5 rounded-xl">
                     <i class="fa-solid fa-pen"></i> تعديل السجل
                 </button></div>
             </div>
@@ -1021,7 +1021,7 @@
                 <div><label class="block text-xs text-slate-400 mb-1">المحور</label><select x-model="formAchievement.category" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-white"><template x-for="cat in categories" :key="cat.id"><option :value="cat.id" x-text="cat.name"></option></template></select></div>
                 <div><label class="block text-xs text-slate-400 mb-1">الجهة / المدرسة</label><input type="text" x-model="formAchievement.organization" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-white"></div>
                 <div><label class="block text-xs text-slate-400 mb-1">التاريخ أو الفصل</label><input type="text" x-model="formAchievement.date" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-white"></div>
-                <div><label class="block text-xs text-slate-400 mb-1">ملف الشاهد</label><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" @change="handleEvidenceFile($event)" class="w-full text-xs text-slate-300"><p class="text-[10px] text-slate-500 mt-1">صورة أو PDF — حتى 8 ميجابايت.</p></div>
+                <div><label class="block text-xs text-slate-400 mb-1">ملف الشاهد</label><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf"  :multiple="!formAchievement.id" @change="handleEvidenceFile($event)" class="w-full text-xs text-slate-300"><p class="text-[10px] text-slate-500 mt-1">صورة أو PDF — حتى 8 ميجابايت لكل ملف.</p><button x-show="!formAchievement.id" type="button" @click="openBulkFromAchievement()" class="mt-2 text-teal-300 text-xs font-bold"><i class="fa-solid fa-layer-group ml-1"></i> رفع عدة شواهد لهذا المحور</button></div>
                 <div class="sm:col-span-2"><label class="block text-xs text-slate-400 mb-1">رابط خارجي اختياري (فيديو / مستند / موقع)</label><input type="url" x-model="formAchievement.externalUrl" placeholder="https://..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-white"></div>
                 <div class="sm:col-span-2"><label class="block text-xs text-slate-400 mb-1">الملخص</label><textarea x-model="formAchievement.summary" rows="2" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-white"></textarea></div>
                 <div class="sm:col-span-2"><label class="block text-xs text-slate-400 mb-1">التفاصيل والأثر</label><textarea x-model="formAchievement.details" rows="3" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-white"></textarea></div>
@@ -1063,22 +1063,25 @@
 
     <!-- Bulk certificate import: private local recognition, then normal protected evidence uploads. -->
     <div x-show="modals.bulkCertificates && editMode" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-sm no-print" x-cloak>
-        <div role="dialog" aria-label="رفع شهادات متعددة" class="bg-slate-900 border border-slate-700 rounded-3xl max-w-4xl w-full max-h-[94vh] overflow-y-auto shadow-2xl p-4 sm:p-7 space-y-5">
+        <div role="dialog" aria-label="رفع شواهد متعددة" class="bg-slate-900 border border-slate-700 rounded-3xl max-w-4xl w-full max-h-[94vh] overflow-y-auto shadow-2xl p-4 sm:p-7 space-y-5">
             <header class="flex justify-between items-start gap-4 border-b border-slate-800 pb-4">
                 <div>
-                    <h3 class="text-xl font-black text-white"><i class="fa-solid fa-layer-group text-teal-400 ml-2"></i> رفع شهادات متعددة</h3>
-                    <p class="text-sm text-slate-400 mt-1">اختر الشهادات دفعة واحدة. تُقرأ عناوينها من محتواها على جهازك، ثم راجعها واحفظها كشواهد مستقلة.</p>
+                    <h3 class="text-xl font-black text-white"><i class="fa-solid fa-layer-group text-teal-400 ml-2"></i> رفع شواهد متعددة</h3>
+                    <p class="text-sm text-slate-400 mt-1">اختر ملفات الشواهد دفعة واحدة. تُقرأ العناوين من محتوى ملفات PDF والصور على جهازك؛ راجعها واحفظ كل ملف كشاهد مستقل.</p>
                 </div>
                 <button type="button" @click="closeBulkCertificates()" :disabled="bulkBusy || bulkSaving" aria-label="إغلاق" class="text-slate-400 hover:text-white disabled:opacity-30 p-2"><i class="fa-solid fa-xmark"></i></button>
             </header>
-            <label class="block rounded-2xl p-5 border-2 border-dashed border-teal-700 bg-teal-950/20 text-center cursor-pointer hover:border-teal-400">
+            <div class="rounded-xl bg-slate-950 border border-slate-700 p-3 flex flex-col sm:flex-row sm:items-end gap-3">
+<label class="flex-1"><span class="block text-sm font-bold text-teal-200 mb-2">محور الشواهد الجديدة</span><select x-model="bulkCategory" :disabled="bulkBusy || bulkSaving" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white"><template x-for="cat in categories" :key="cat.id"><option :value="cat.id" x-text="cat.name"></option></template></select></label>
+<button x-show="bulkRows.length" type="button" @click="applyBulkCategory()" :disabled="bulkBusy || bulkSaving" class="bg-slate-800 text-teal-200 border border-slate-700 rounded-xl px-3 py-2.5 font-bold text-sm disabled:opacity-40">تطبيق المحور على الكل</button></div>
+<label class="block rounded-2xl p-5 border-2 border-dashed border-teal-700 bg-teal-950/20 text-center cursor-pointer hover:border-teal-400">
                 <span class="block text-teal-300 text-2xl mb-2"><i class="fa-solid fa-cloud-arrow-up"></i></span>
                 <span class="font-bold text-white">اختر عدة ملفات PDF أو صور</span>
-                <span class="block text-xs text-slate-400 mt-1">حتى 30 شهادة في الدفعة، و8 ميجابايت لكل ملف. اختر ملفًا مستقلًا لكل شهادة.</span>
+                <span class="block text-xs text-slate-400 mt-1">حتى 30 شاهدًا في الدفعة، و8 ميجابايت لكل ملف. اختر ملفًا مستقلًا لكل شاهد.</span>
                 <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" multiple @change="selectBulkCertificates($event)" :disabled="bulkBusy || bulkSaving" class="block w-full max-w-sm mx-auto mt-3 text-xs text-slate-300 file:mr-0 file:ml-2 file:rounded-lg file:border-0 file:bg-teal-600 file:px-3 file:py-2 file:font-bold file:text-white disabled:opacity-40">
             </label>
             <p x-show="bulkMessage" role="status" aria-live="polite" class="rounded-xl bg-slate-950 border border-slate-800 px-4 py-3 text-sm text-teal-200" x-text="bulkMessage"></p>
-            <p x-show="bulkRows.length" class="text-xs text-slate-400"><span x-text="bulkRows.length"></span> شهادة في القائمة. العناوين المقترحة قابلة للتعديل.</p>
+            <p x-show="bulkRows.length" class="text-xs text-slate-400"><span x-text="bulkRows.length"></span> شاهد في القائمة. العناوين المقترحة قابلة للتعديل.</p>
             <div class="space-y-3">
                 <template x-for="(row, idx) in bulkRows" :key="row.id">
                     <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-3">
@@ -1093,15 +1096,13 @@
                             </div>
                         </div>
                         <div class="grid sm:grid-cols-2 gap-3">
-                            <label class="sm:col-span-2"><span class="block text-xs font-bold text-slate-300 mb-1">عنوان الشهادة</span>
-                                <input type="text" x-model="row.title" :disabled="bulkBusy || bulkSaving" placeholder="أدخل العنوان الحقيقي إذا تعذرت القراءة" maxlength="250" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white disabled:opacity-60">
+                            <label class="sm:col-span-2"><span class="block text-xs font-bold text-slate-300 mb-1">عنوان الشاهد</span>
+                                <input type="text" x-model="row.title" :disabled="bulkBusy || bulkSaving" placeholder="أدخل عنوان الشاهد إذا تعذرت القراءة" maxlength="250" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white disabled:opacity-60">
                             </label>
                             <label><span class="block text-xs text-slate-400 mb-1">تصنيف الشاهد</span><select x-model="row.category" :disabled="bulkBusy || bulkSaving" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white">
-                                <option value="dev">التطوير المهني والشهادات</option>
-                                <option value="thank">الشكر والتكريم الرسمي</option>
-                                <option value="activity">الأنشطة والفعاليات المدرسية</option>
+                                <template x-for="cat in categories" :key="cat.id"><option :value="cat.id" x-text="cat.name"></option></template>
                             </select></label>
-                            <label><span class="block text-xs text-slate-400 mb-1">الجهة (اختياري)</span><input x-model="row.organization" :disabled="bulkBusy || bulkSaving" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white" placeholder="الجهة المانحة"></label>
+                            <label><span class="block text-xs text-slate-400 mb-1">الجهة (اختياري)</span><input x-model="row.organization" :disabled="bulkBusy || bulkSaving" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white" placeholder="الجهة / المدرسة"></label>
                         </div>
                         <details x-show="row.excerpt" class="text-xs text-slate-400">
                             <summary class="cursor-pointer text-teal-300">عرض النص المستخرج للمراجعة</summary>
@@ -1113,7 +1114,7 @@
             </div>
             <footer class="sticky bottom-0 bg-slate-900 border-t border-slate-700 pt-4 flex flex-wrap gap-2 justify-end">
                 <button type="button" @click="closeBulkCertificates()" :disabled="bulkBusy || bulkSaving" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold disabled:opacity-30">إغلاق</button>
-                <button type="button" @click="saveBulkCertificates()" :disabled="bulkRows.length === 0 || bulkBusy || bulkSaving || saving" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold disabled:opacity-40"><i class="fa-solid fa-check ml-1"></i> حفظ الشهادات كشواهد</button>
+                <button type="button" @click="saveBulkCertificates()" :disabled="bulkRows.length === 0 || bulkBusy || bulkSaving || saving" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold disabled:opacity-40"><i class="fa-solid fa-check ml-1"></i> حفظ جميع الشواهد</button>
             </footer>
         </div>
     </div>
@@ -1178,6 +1179,52 @@
             }
             return {title:'',explicit:false};
         }
+
+        // General evidence naming, without sending the document or its text to a recognition service.
+        function evidenceFilenameTitle(filename){
+            let t=certClean(String(filename||'').replace(/\.[^.]+$/,'').replace(/[_]+/g,' '));
+            if(!t||/^(?:download|document|scan|image|img|screenshot|whatsapp|file|page|untitled|ملف|صوره|مستند|تنزيل|تصوير|لقطه شاشه)(?:[\s_.-]*[\d\p{P}\s]*)$/iu.test(certNorm(t)))return '';
+            if(!/[\u0621-\u064aA-Za-z]{3}/.test(t))return '';
+            return t.slice(0,250);
+        }
+        function evidenceTitle(raw,teacherName='',category=''){
+            const lines=String(raw||'').split(/\r?\n/).map(certClean).filter(Boolean);
+            const teacher=certNorm(teacherName);
+            function validTitle(t){
+                const n=certNorm(t);
+                if(n.length<5||n.length>220||!/[a-z\u0621-\u064a]{3}/i.test(n))return false;
+                if(teacher&&teacher.length>4&&(n.includes(teacher)||teacher.includes(n)))return false;
+                if(/^(?:المملكه العربيه السعوديه|وزاره التعليم|الاداره العامه للتعليم|اداره التعليم|مكتب التعليم|مدرسه|اسم المعلم|الاسم|التاريخ|العام الدراسي|الفصل الدراسي|الصف|الماده|الصفحه|عدد الطلاب|الدرجه|النسبه|المجموع|مصدر البيانات|ملاحظه|ملاحظات|البيانات|الفهرس|التوقيع|المدير|المعلم|الرؤيه|الرساله)(?:\s|:|$)/i.test(n))return false;
+                if(/^[\d\s%٪،./:-]+$/.test(n))return false;
+                return true;
+            }
+            // Prefer explicitly labelled document names near the top of a report.
+            const label=/^(?:عنوان(?:\s+(?:الشاهد|التقرير|الخطه|النشاط|الدرس|المبادره|الورقه|الوثيقه|الملف))?|اسم\s+(?:الشاهد|التقرير|الخطه|النشاط|المبادره|الدرس|الوثيقه)|title|document title)\s*[:：\-–—]\s*(.*)$/i;
+            for(let i=0;i<Math.min(20,lines.length);i++){
+                const m=certNorm(lines[i]).match(label);
+                if(m){
+                    const idx=lines[i].search(/[:：\-–—]/);
+                    const t=certClean(lines[i].slice(idx+1)||lines[i+1]||'');
+                    if(validTitle(t))return {title:t.slice(0,250),explicit:true};
+                }
+            }
+            const certLike=lines.slice(0,16).some(t=>/^(?:شهاده(?:\s|$)|certificate(?:\s|$))/i.test(certNorm(t)));
+            if(certLike||category==='dev'||category==='thank'){
+                const cert=certificateTitle(raw,teacherName);
+                if(cert.title)return cert;
+            }
+            // Report titles may have a small "تحليل نتائج" header above the actual complete title.
+            const pattern=/^(?:تقرير|تحليل|نتائج|خطه|خطط|سجل|كشف|ورقه عمل|اوراق عمل|ورقه نشاط|بطاقه|بطاقات|مبادره|استراتيجيه|استراتيجيات|اختبار|اختبارات|نموذج|نماذج|قياس|متابعه|زياره|محضر|عرض|درس|برنامج|تدريب|نشاط|مرفقات|شواهد|توثيق|استماره|مؤشر|مؤشرات|تقييم|تقويم|report|analysis|lesson plan|worksheet|assessment|action plan|evaluation|training|portfolio|test)\s+.+/i;
+            const candidates=lines.slice(0,22).map((t,i)=>({t:certClean(t),i,n:certNorm(t)})).filter(o=>validTitle(o.t)&&pattern.test(o.n)&&!(/^(?:تحليل نتائج|تقرير|خطه|سجل|ورقه عمل|اختبار|قياس الاثر|نتائج الطلاب|نموذج|تقويم|تقرير تحصيلي|شواهد الانجاز)$/i.test(o.n)));
+            if(candidates.length){
+                const best=candidates.map(o=>({...o,score:Math.min(o.t.length,95)*.35-o.i*.65+(/^(?:تحليل نتائج|تقرير|خطه|ورقه عمل|اوراق عمل|اختبار|مبادره|قياس اثر|قياس الاثر)/i.test(o.n)?12:0)})).sort((a,b)=>b.score-a.score)[0];
+                return {title:best.t.slice(0,250),explicit:true};
+            }
+            // Keep a plausible leading heading as a suggestion only; never claim OCR certainty.
+            const standalone=lines.slice(0,10).find(t=>validTitle(t)&&t.length<=120&&t.split(/\s+/).length>=3&&!/[؟.!؟]$/.test(t)&&!/\d{4,}/.test(t)&&!/^(?:تم|قد|يهدف|تهدف|هذه|هذا|بناء|نسبه|الطلاب|الطالب|شهاده)/i.test(certNorm(t)));
+            return {title:standalone||'',explicit:false};
+        }
+
         function certTimeout(p,ms,label){
             let timer;
             return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),ms);})]).finally(()=>clearTimeout(timer));
@@ -1226,7 +1273,7 @@
         function createCertificateReader(notify){
             let worker=null, engineFailed=false;
             return {
-                async read(file,teacherName) {
+                async read(file,teacherName,category) {
                     let canvas=null, pdf=null, text='', extracted={title:'',explicit:false}, source='';
                     try {
                         if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){
@@ -1236,7 +1283,7 @@
                             pdf=await certTimeout(task.promise,30000,'PDF');
                             const page=await pdf.getPage(1);
                             text=certPDFText(await certTimeout(page.getTextContent(),15000,'PDF'));
-                            extracted=certificateTitle(text,teacherName);
+                            extracted=evidenceTitle(text,teacherName,category);
                             if(extracted.explicit)return {...extracted,text,source:'PDF'};
                             // Scanned or unusual PDF: render the first certificate page and recognize it.
                             const v0=page.getViewport({scale:1}),v=page.getViewport({scale:Math.min(3,2200/Math.max(v0.width,v0.height))});
@@ -1256,10 +1303,10 @@
                             try{worker=await certTimeout(pending,90000,'OCR');}
                             catch(e){engineFailed=true;pending.then(w=>w.terminate()).catch(()=>{});throw e;}
                         }
-                        notify('قراءة نص الشهادة…');
+                        notify('قراءة نص الشاهد…');
                         const data=(await certTimeout(worker.recognize(canvas),65000,'OCR'))?.data||{};
                         const ocrText=String(data.text||'');
-                        const suggestion=certificateTitle(ocrText,teacherName);
+                        const suggestion=evidenceTitle(ocrText,teacherName,category);
                         if(suggestion.title && (!extracted.title||suggestion.explicit)){extracted=suggestion;text=ocrText;source='OCR';}
                         else if(!text.trim()){text=ocrText;source='OCR';}
                         return {...extracted,text,source:source||'PDF'};
@@ -1300,7 +1347,7 @@
                 analyticsDraft: {},
                 scheduleDraft: [],
                 trainingDraft: [],
-                bulkRows: [], bulkBusy:false, bulkSaving:false, bulkMessage:'',
+                bulkRows: [], bulkBusy:false, bulkSaving:false, bulkMessage:'', bulkCategory:'plan',
                 pendingEvidenceFile: null,
                 modals: { detail:false, achievement:false, profile:false, qrModal:false, scheduleModal:false, analyticsModal:false, trainingModal:false, bulkCertificates:false },
 
@@ -1764,7 +1811,7 @@
                 },
                 openAddAchievementModal(){
                     this.pendingEvidenceFile=null;
-                    this.formAchievement={id:null,title:'',category:'plan',organization:'',date:'',summary:'',details:'',image:'',filePath:'',fileName:'',fileType:'',fileUrl:'',externalUrl:'',isSample:false};
+                    this.formAchievement={id:null,title:'',category:this.categories.some(c=>c.id===this.selectedCategory)?this.selectedCategory:'plan',organization:'',date:'',summary:'',details:'',image:'',filePath:'',fileName:'',fileType:'',fileUrl:'',externalUrl:'',isSample:false};
                     this.openModal('achievement');
                 },
                 openEditAchievementModal(item){
@@ -1777,7 +1824,14 @@
                     this.formAchievement={id:null,title:'',category:'plan',organization:'',date:'',summary:'',details:'',image:'',filePath:'',fileName:'',fileType:'',fileUrl:'',externalUrl:'',isSample:false};
                     this.closeModal('achievement');
                 },
-                handleEvidenceFile(e){
+                async handleEvidenceFile(e){
+                    if(!this.formAchievement.id && e.target.files && e.target.files.length>1){
+                        const files=Array.from(e.target.files);
+                        e.target.value='';
+                        this.openBulkFromAchievement();
+                        await this.selectBulkCertificates({target:{files,value:''}});
+                        return;
+                    }
                     const file=e.target.files&&e.target.files[0];
                     if(!file) return;
                     if(file.size>8*1024*1024){this.showToast('الحد الأعلى للملف 8 ميجابايت','error');e.target.value='';return;}
@@ -1846,9 +1900,20 @@
                 },
 
 
-                openBulkCertificates(){
-                    if(!this.editMode||!this.adminUnlocked)return;
+                openBulkCertificates(category){
+                    if(!this.editMode||!this.adminUnlocked||this.bulkBusy||this.bulkSaving)return;
+                    this.bulkCategory=this.categories.some(c=>c.id===category)?category:(this.categories.some(c=>c.id===this.selectedCategory)?this.selectedCategory:'plan');
+                    if(this.bulkRows.length)this.bulkMessage='الشواهد السابقة باقية في القائمة؛ المحور المختار للملفات الجديدة فقط.';
                     this.openModal('bulkCertificates');
+                },
+                openBulkFromAchievement(){
+                    const category=this.formAchievement.category;
+                    this.cancelAchievementEdit();
+                    this.openBulkCertificates(category);
+                },
+                applyBulkCategory(){
+                    if(this.bulkBusy||this.bulkSaving||!this.categories.some(c=>c.id===this.bulkCategory))return;
+                    this.bulkRows.forEach(r=>{r.category=this.bulkCategory;});
                 },
                 closeBulkCertificates(){
                     if(this.bulkBusy||this.bulkSaving)return;
@@ -1877,8 +1942,8 @@
                         const fingerprint=[file.name,file.size,file.lastModified].join('|');
                         if(known.has(fingerprint)){rejected++;continue;}
                         known.add(fingerprint);
-                        const id=stamp+addedIds.length;
-                        this.bulkRows.push({id,file,fingerprint,title:'',category:'dev',organization:'',status:'بانتظار القراءة',excerpt:'',uploaded:null,duplicate:this.achievements.some(a=>a.fileName===file.name)});
+                        let id=stamp+addedIds.length;while(this.bulkRows.some(r=>r.id===id)||this.achievements.some(a=>String(a.id)===String(id)))id++;
+                        this.bulkRows.push({id,file,fingerprint,title:'',category:this.bulkCategory,organization:'',status:'بانتظار القراءة',excerpt:'',uploaded:null,duplicate:this.achievements.some(a=>a.fileName===file.name)});
                         addedIds.push(id);
                     }
                     if(!addedIds.length){this.bulkMessage='لم تُضف ملفات جديدة. تحقق من النوع والحجم والتكرار وحد الدفعة.';return;}
@@ -1887,30 +1952,30 @@
                     try{
                         for(let i=0;i<addedIds.length;i++){
                             const row=this.bulkRows.find(r=>r.id===addedIds[i]);if(!row)continue;
-                            row.status='جارٍ قراءة الشهادة '+(i+1)+' من '+addedIds.length;
+                            row.status='جارٍ قراءة الشاهد '+(i+1)+' من '+addedIds.length;
                             try{
-                                const read=await reader.read(row.file,this.teacher.name);
-                                row.title=read.title||'';
+                                const read=await reader.read(row.file,this.teacher.name,row.category);
+                                row.title=read.title||evidenceFilenameTitle(row.file.name);
                                 row.excerpt=String(read.text||'').slice(0,2000);
-                                row.status=row.title?(read.explicit?'عنوان مستخرج من الشهادة — راجعه':'عنوان مقترح — تحقق منه'):'تعذر تحديد العنوان؛ اكتبه من الشهادة';
-                            }catch(_){row.status='تعذر تحديد العنوان؛ اكتبه من الشهادة';}
+                                row.status=read.title?(read.explicit?'عنوان مستخرج من المحتوى — راجعه':'عنوان مقترح من المحتوى — راجعه'):(row.title?'اسم مقترح من اسم الملف؛ تعذرت قراءة العنوان':'تعذر تحديد العنوان؛ أدخله يدويًا');
+                            }catch(_){row.title=evidenceFilenameTitle(row.file.name);row.status=row.title?'اسم مقترح من اسم الملف؛ راجعه':'تعذر تحديد العنوان؛ أدخله يدويًا';}
                         }
                     }finally{
                         await reader.close().catch(()=>{});
                         this.bulkBusy=false;
-                        this.bulkMessage='انتهت قراءة '+addedIds.length+' شهادة. راجع العناوين قبل الحفظ.'+(rejected?' لم تُضف '+rejected+' من الملفات المكررة أو غير المدعومة أو التي تجاوزت الحد.':'');
+                        this.bulkMessage='انتهت قراءة '+addedIds.length+' شاهد. راجع العناوين قبل الحفظ.'+(rejected?' لم تُضف '+rejected+' من الملفات المكررة أو غير المدعومة أو التي تجاوزت الحد.':'');
                     }
                 },
                 async saveBulkCertificates(){
                     if(this.bulkBusy||this.bulkSaving||this.saving||!this.editMode||!this.adminUnlocked||!this.bulkRows.length)return;
-                    if(this.bulkRows.some(r=>!String(r.title||'').trim())){this.bulkMessage='أكمل العناوين الفارغة أو أزل الشهادات التي لا تريد تسجيلها.';return;}
+                    if(this.bulkRows.some(r=>!String(r.title||'').trim()||!this.categories.some(c=>c.id===r.category))){this.bulkMessage='أكمل العناوين الفارغة أو أزل الشواهد التي لا تريد تسجيلها.';return;}
                     this.bulkSaving=true;
                     const rows=[...this.bulkRows], previous=this.achievements;
                     const saved=[], failed=[];
                     try{
                         for(let i=0;i<rows.length;i++){
                             const r=rows[i];
-                            this.bulkMessage='رفع الشهادة '+(i+1)+' من '+rows.length+'…';
+                            this.bulkMessage='رفع الشاهد '+(i+1)+' من '+rows.length+'…';
                             try{
                                 if(!r.uploaded){
                                     const asset=await this.uploadAsset(r.file,'evidence');
@@ -1918,14 +1983,14 @@
                                     r.uploaded=asset;
                                 }
                                 const a=r.uploaded;
-                                saved.push({id:r.id,title:String(r.title).trim(),category:r.category,organization:String(r.organization||'').trim(),date:'',summary:'شهادة موثقة بالمرفق',details:'',image:'',filePath:a.path,fileName:a.fileName||r.file.name,fileType:a.fileType,fileUrl:a.url||'',externalUrl:'',isSample:false});
+                                saved.push({id:r.id,title:String(r.title).trim(),category:r.category,organization:String(r.organization||'').trim(),date:'',summary:'',details:'',image:'',filePath:a.path,fileName:a.fileName||r.file.name,fileType:a.fileType,fileUrl:a.url||'',externalUrl:'',isSample:false});
                                 r.status='رُفع الملف؛ بانتظار الحفظ';
                             }catch(_){r.status='تعذر رفع الملف — أعد المحاولة';failed.push(r);}
                         }
-                        if(!saved.length){this.bulkMessage='لم تُرفع أي شهادة. تحقق من الاتصال ثم أعد المحاولة.';return;}
+                        if(!saved.length){this.bulkMessage='لم يُرفع أي شاهد. تحقق من الاتصال ثم أعد المحاولة.';return;}
                         const ids=new Set(saved.map(a=>String(a.id)));
                         this.achievements=[...saved,...previous.filter(a=>!ids.has(String(a.id)))];
-                        const ok=await this.persistPortfolio('تم حفظ الشهادات','achievement');
+                        const ok=await this.persistPortfolio('تم حفظ الشواهد','achievement');
                         if(!ok){
                             this.achievements=previous;
                             this.bulkMessage='تعذر تأكيد الحفظ. القائمة والملفات المرفوعة محفوظة مؤقتًا في هذه الصفحة؛ أعد المحاولة دون إعادة اختيارها.';
@@ -1934,16 +1999,17 @@
                         // Confirm that the actual database contains every evidence record, not just a successful response.
                         const check=await this.api('admin-load',{adminKey:this.adminKey});
                         const actual=check.data?.state?.achievements;
-                        const verified=check.response.ok&&Array.isArray(actual)&&saved.every(item=>actual.some(a=>String(a.id)===String(item.id)&&a.filePath===item.filePath&&a.title===item.title));
+                        const verified=check.response.ok&&Array.isArray(actual)&&saved.every(item=>actual.some(a=>String(a.id)===String(item.id)&&a.filePath===item.filePath&&a.title===item.title&&a.category===item.category));
                         if(!verified){
                             this.achievements=previous;
-                            this.bulkMessage='لم نستطع التأكد من جميع الشهادات في قاعدة البيانات. أعد المحاولة؛ لن تُرفع الملفات المرفوعة مرة أخرى.';
+                            this.bulkMessage='لم نستطع التأكد من جميع الشواهد في قاعدة البيانات. أعد المحاولة؛ لن تُرفع الملفات المرفوعة مرة أخرى.';
                             return;
                         }
                         this.bulkRows=this.bulkRows.filter(r=>!ids.has(String(r.id)));
-                        this.selectedCategory='all';
-                        this.bulkMessage='تم تسجيل '+saved.length+' شهادة كشواهد مستقلة والتحقق من حفظها.'+(failed.length?' تعذر رفع '+failed.length+' شهادة؛ بقيت في القائمة لإعادة المحاولة.':'');
-                        this.showToast('تم تسجيل '+saved.length+' شهادة بنجاح','success');
+                        const savedCategories=new Set(saved.map(a=>a.category));
+                        this.selectedCategory=savedCategories.size===1?saved[0].category:'all';
+                        this.bulkMessage='تم تسجيل '+saved.length+' شاهد مستقل والتحقق من حفظه.'+(failed.length?' تعذر رفع '+failed.length+' شاهد؛ بقيت في القائمة لإعادة المحاولة.':'');
+                        this.showToast('تم تسجيل '+saved.length+' شاهد بنجاح','success');
                     }catch(_){
                         this.achievements=previous;
                         this.bulkMessage='تعذر إكمال الحفظ. لم تُحذف الملفات المرفوعة؛ أعد المحاولة من القائمة.';
