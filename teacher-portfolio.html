@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
     <meta name="referrer" content="no-referrer">
     <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=(), payment=(), usb=()">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https://images.unsplash.com https://api.qrserver.com https://udznpifopbnrcgxtpzza.supabase.co; connect-src https://udznpifopbnrcgxtpzza.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com https://cdnjs.cloudflare.com data: blob:; img-src 'self' data: blob: https://images.unsplash.com https://api.qrserver.com https://udznpifopbnrcgxtpzza.supabase.co; connect-src https://udznpifopbnrcgxtpzza.supabase.co https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://tessdata.projectnaptha.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
     <title>ملف الإنجاز الرقمي للمعلم / المعلمة</title>
     
     <!-- Tailwind CSS CDN -->
@@ -464,10 +464,11 @@
                     <p class="text-xs sm:text-sm text-slate-400 mt-1">وثائق ومواثيق الأداء، التحضير، التطوير المهني، ونواتج التعلم</p>
                 </div>
 
+                <div x-show="editMode" class="flex flex-wrap gap-2 no-print"><button x-show="editMode" @click="openBulkCertificates()" class="no-print bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center gap-2 shadow-lg"><i class="fa-solid fa-layer-group"></i> رفع شهادات متعددة</button>
                 <button x-show="editMode" @click="openAddAchievementModal()" class="no-print bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center gap-2 shadow-lg">
                     <i class="fa-solid fa-plus-circle"></i>
                     إضافة شاهد تعليمي جديد
-                </button>
+                </button></div>
             </div>
 
             <!-- Category Filters Tabs -->
@@ -604,9 +605,9 @@
                     <i class="fa-solid fa-graduation-cap text-teal-400"></i>
                     سجل التطوير المهني والورش التدريبية
                 </h3>
-                <button x-show="editMode" @click="openTrainingModal()" class="no-print text-xs font-bold bg-amber-500 text-slate-950 px-3 py-1.5 rounded-xl">
+                <div x-show="editMode" class="flex flex-wrap gap-2 no-print"><button x-show="editMode" @click="openBulkCertificates()" class="no-print bg-teal-600 hover:bg-teal-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition flex items-center gap-2 shadow-lg"><i class="fa-solid fa-layer-group"></i> رفع شهادات متعددة</button><button x-show="editMode" @click="openTrainingModal()" class="no-print text-xs font-bold bg-amber-500 text-slate-950 px-3 py-1.5 rounded-xl">
                     <i class="fa-solid fa-pen"></i> تعديل السجل
-                </button>
+                </button></div>
             </div>
 
             <div class="relative border-r-2 border-slate-800 pr-6 space-y-6 mr-2">
@@ -1059,9 +1060,220 @@
         </div>
     </div>
 
+
+    <!-- Bulk certificate import: private local recognition, then normal protected evidence uploads. -->
+    <div x-show="modals.bulkCertificates && editMode" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-sm no-print" x-cloak>
+        <div role="dialog" aria-label="رفع شهادات متعددة" class="bg-slate-900 border border-slate-700 rounded-3xl max-w-4xl w-full max-h-[94vh] overflow-y-auto shadow-2xl p-4 sm:p-7 space-y-5">
+            <header class="flex justify-between items-start gap-4 border-b border-slate-800 pb-4">
+                <div>
+                    <h3 class="text-xl font-black text-white"><i class="fa-solid fa-layer-group text-teal-400 ml-2"></i> رفع شهادات متعددة</h3>
+                    <p class="text-sm text-slate-400 mt-1">اختر الشهادات دفعة واحدة. تُقرأ عناوينها من محتواها على جهازك، ثم راجعها واحفظها كشواهد مستقلة.</p>
+                </div>
+                <button type="button" @click="closeBulkCertificates()" :disabled="bulkBusy || bulkSaving" aria-label="إغلاق" class="text-slate-400 hover:text-white disabled:opacity-30 p-2"><i class="fa-solid fa-xmark"></i></button>
+            </header>
+            <label class="block rounded-2xl p-5 border-2 border-dashed border-teal-700 bg-teal-950/20 text-center cursor-pointer hover:border-teal-400">
+                <span class="block text-teal-300 text-2xl mb-2"><i class="fa-solid fa-cloud-arrow-up"></i></span>
+                <span class="font-bold text-white">اختر عدة ملفات PDF أو صور</span>
+                <span class="block text-xs text-slate-400 mt-1">حتى 30 شهادة في الدفعة، و8 ميجابايت لكل ملف. اختر ملفًا مستقلًا لكل شهادة.</span>
+                <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" multiple @change="selectBulkCertificates($event)" :disabled="bulkBusy || bulkSaving" class="block w-full max-w-sm mx-auto mt-3 text-xs text-slate-300 file:mr-0 file:ml-2 file:rounded-lg file:border-0 file:bg-teal-600 file:px-3 file:py-2 file:font-bold file:text-white disabled:opacity-40">
+            </label>
+            <p x-show="bulkMessage" role="status" aria-live="polite" class="rounded-xl bg-slate-950 border border-slate-800 px-4 py-3 text-sm text-teal-200" x-text="bulkMessage"></p>
+            <p x-show="bulkRows.length" class="text-xs text-slate-400"><span x-text="bulkRows.length"></span> شهادة في القائمة. العناوين المقترحة قابلة للتعديل.</p>
+            <div class="space-y-3">
+                <template x-for="(row, idx) in bulkRows" :key="row.id">
+                    <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-3">
+                        <div class="flex gap-3 items-start justify-between">
+                            <div class="min-w-0">
+                                <div class="text-xs text-slate-400 break-all" x-text="row.file.name"></div>
+                                <div class="text-xs mt-1 text-teal-300" x-text="row.status"></div>
+                            </div>
+                            <div class="flex gap-2 shrink-0">
+                                <button type="button" @click="previewBulkCertificate(idx)" class="text-xs text-teal-300 border border-slate-700 rounded-lg px-3 py-2">معاينة</button>
+                                <button type="button" @click="removeBulkCertificate(idx)" :disabled="bulkBusy || bulkSaving" class="text-xs text-rose-300 border border-slate-700 rounded-lg px-3 py-2 disabled:opacity-30">إزالة</button>
+                            </div>
+                        </div>
+                        <div class="grid sm:grid-cols-2 gap-3">
+                            <label class="sm:col-span-2"><span class="block text-xs font-bold text-slate-300 mb-1">عنوان الشهادة</span>
+                                <input type="text" x-model="row.title" :disabled="bulkBusy || bulkSaving" placeholder="أدخل العنوان الحقيقي إذا تعذرت القراءة" maxlength="250" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white disabled:opacity-60">
+                            </label>
+                            <label><span class="block text-xs text-slate-400 mb-1">تصنيف الشاهد</span><select x-model="row.category" :disabled="bulkBusy || bulkSaving" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white">
+                                <option value="dev">التطوير المهني والشهادات</option>
+                                <option value="thank">الشكر والتكريم الرسمي</option>
+                                <option value="activity">الأنشطة والفعاليات المدرسية</option>
+                            </select></label>
+                            <label><span class="block text-xs text-slate-400 mb-1">الجهة (اختياري)</span><input x-model="row.organization" :disabled="bulkBusy || bulkSaving" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white" placeholder="الجهة المانحة"></label>
+                        </div>
+                        <details x-show="row.excerpt" class="text-xs text-slate-400">
+                            <summary class="cursor-pointer text-teal-300">عرض النص المستخرج للمراجعة</summary>
+                            <p class="mt-2 whitespace-pre-line leading-relaxed" x-text="row.excerpt"></p>
+                        </details>
+                        <p x-show="row.duplicate" class="text-xs text-amber-300">يوجد شاهد سابق بالاسم نفسه للملف؛ تحقق قبل إضافة نسخة أخرى.</p>
+                    </div>
+                </template>
+            </div>
+            <footer class="sticky bottom-0 bg-slate-900 border-t border-slate-700 pt-4 flex flex-wrap gap-2 justify-end">
+                <button type="button" @click="closeBulkCertificates()" :disabled="bulkBusy || bulkSaving" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold disabled:opacity-30">إغلاق</button>
+                <button type="button" @click="saveBulkCertificates()" :disabled="bulkRows.length === 0 || bulkBusy || bulkSaving || saving" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold disabled:opacity-40"><i class="fa-solid fa-check ml-1"></i> حفظ الشهادات كشواهد</button>
+            </footer>
+        </div>
+    </div>
+
     <!-- Alpine.js Application Logic -->
     <script>
         const PORTFOLIO_API = 'https://udznpifopbnrcgxtpzza.supabase.co/functions/v1/teacher-portfolio-admin';
+
+
+        // All title recognition is local; CDN requests download OCR/font engines only.
+        const PORTFOLIO_PDF_BASE='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
+        const PORTFOLIO_OCR_BASE='https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/';
+        let portfolioOCRLoad=null, portfolioPDFLoad=null;
+        const certClean=s=>String(s||'').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[ \t\u00a0]+/g,' ').trim();
+        const certNorm=s=>certClean(s).normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[إأآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+        function certificateTitle(raw, teacherName=''){
+            const lines=String(raw||'').split(/\r?\n/).map(certClean).filter(Boolean);
+            const cleanCandidate=s=>certClean(s).replace(/^[\s:：\-–—«»"'“”]+|[\s:：\-–—«»"'“”]+$/g,'')
+                .split(/\s+(?:بواقع|لمدة|وذلك|خلال الفترة|بتاريخ|المنعقدة|المنعقد|المقامة|المقام|بعدد|الموافق|عبر منصة|عدد الساعات|التاريخ:)/i)[0].trim().slice(0,250);
+            const teacher=certNorm(teacherName);
+            function valid(s){
+                const n=certNorm(s);
+                if(n.length<5||n.length>200||!/[a-z\u0621-\u064a]{3}/i.test(n)||/^[\d\s\/\-.]+$/.test(n))return false;
+                if(teacher && teacher.length>4 && (n.includes(teacher)||teacher.includes(n)))return false;
+                if(/^(?:شهاده\s*(?:حضور|اجتياز|شكر|تقدير|مشاركه|اتمام|تدريب)?|certificate(?: of [a-z]+)?|الدوره|البرنامج|الورشه|عنوان|المملكه العربيه السعوديه|وزاره التعليم|التعليم|مع خالص الشكر|وتفضلوا بقبول|الاسم|التاريخ|ساعات تدريبيه)$/i.test(n))return false;
+                if(/^(?:تشهد|يتقدم|تتقدم|نقدم|يسر|يسعد|منحت|تمنح|نفيد|شهاده بان|has successfully|this is to certify|awarded to|presented to|completed by|حضر الاستاذ|اسم المتدرب|اسم المشارك|رقم الهويه|المدير|المشرف|الموافق|تاريخ|بواقع|عدد الساعات)/i.test(n))return false;
+                return true;
+            }
+            // Explicit labels and course-name markers take priority over decorative certificate headings.
+            const marker=/(?:بعنوان|تحت عنوان|عنوان\s*(?:الدورة|البرنامج|الورشة|اللقاء|المحاضرة)?|اسم\s*(?:الدورة|البرنامج|الورشة|اللقاء|المحاضرة)|course title|program(?:me)? title|training title|workshop title|entitled|titled)\s*(?:التدريبية|التدريبي)?\s*[:：\-–—]?\s*(.*)$/i;
+            for(let i=0;i<lines.length;i++){
+                const m=lines[i].match(marker);
+                if(!m)continue;
+                const s=cleanCandidate(m[1]||lines[i+1]||'');
+                if(valid(s))return {title:s,explicit:true};
+            }
+            for(const line of lines){
+                const m=line.match(/[«“"]([^»”"]{5,200})[»”"]/);
+                if(m){const s=cleanCandidate(m[1]);if(valid(s))return {title:s,explicit:true};}
+            }
+            const course=/(?:حضور|اجتياز|إتمام|اتمام|المشاركة في|المشاركه في|أكمل|اكمل|completed|attended|participated in)\s+(?:الدورة|دورة|البرنامج|برنامج|الورشة|ورشة|اللقاء|لقاء|المحاضرة|محاضرة|training course|course|workshop|program(?:me)?)\s*(?:التدريبية|التدريبي|العمل|بعنوان)?\s*[:：\-–—]?\s*(.*)$/i;
+            for(let i=0;i<lines.length;i++){
+                const m=lines[i].match(course);
+                if(!m)continue;
+                const s=cleanCandidate(m[1]||lines[i+1]||'');
+                if(valid(s))return {title:s,explicit:true};
+            }
+            // A meaningful standalone course heading is a suggestion, never a verified label.
+            for(const line of lines){
+                const s=cleanCandidate(line);
+                if(/^(?:دورة|برنامج|ورشة عمل|لقاء|محاضرة|شهادة (?:شكر|تقدير) ل|training course|workshop|program(?:me)?)\s+.{5,}$/i.test(s)&&valid(s))return {title:s,explicit:false};
+            }
+            // Common layouts put the course name on a separate line after a generic "شهادة حضور" label.
+            const after=lines.findIndex(s=>/^(?:شهاده (?:حضور|اجتياز|مشاركه|اتمام)|certificate of (?:attendance|completion|participation))$/i.test(certNorm(s)));
+            if(after>=0){
+                for(const line of lines.slice(after+1,after+6)){
+                    const s=cleanCandidate(line);
+                    if(!valid(s)||/^(?:اداره|مدرسه|منصه|مركز|جامعه|تعليم|الاستاذ|المعلم|السيد|للاستاذ|للمعلم|الى|الي|for|to)(?:\s|$)/i.test(certNorm(s)))continue;
+                    if(/\d{3,}/.test(s))continue;
+                    if(s.split(/\s+/).length>=3&&s.split(/\s+/).length<=15)return {title:s,explicit:false};
+                }
+            }
+            return {title:'',explicit:false};
+        }
+        function certTimeout(p,ms,label){
+            let timer;
+            return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),ms);})]).finally(()=>clearTimeout(timer));
+        }
+        function loadPortfolioOCR(){
+            if(window.Tesseract?.createWorker)return Promise.resolve(window.Tesseract);
+            if(!portfolioOCRLoad){
+                portfolioOCRLoad=certTimeout(new Promise((resolve,reject)=>{
+                    const s=document.createElement('script');s.async=true;s.crossOrigin='anonymous';
+                    s.src=PORTFOLIO_OCR_BASE+'dist/tesseract.min.js';
+                    s.onload=()=>window.Tesseract?.createWorker?resolve(window.Tesseract):reject(new Error('OCR'));
+                    s.onerror=()=>reject(new Error('OCR'));document.head.appendChild(s);
+                }),30000,'OCR').catch(e=>{portfolioOCRLoad=null;throw e;});
+            }
+            return portfolioOCRLoad;
+        }
+        function loadPortfolioPDF(){
+            if(!portfolioPDFLoad)portfolioPDFLoad=certTimeout(import(PORTFOLIO_PDF_BASE+'build/pdf.mjs'),30000,'PDF').then(p=>{
+                p.GlobalWorkerOptions.workerSrc=PORTFOLIO_PDF_BASE+'build/pdf.worker.mjs';return p;
+            }).catch(e=>{portfolioPDFLoad=null;throw e;});
+            return portfolioPDFLoad;
+        }
+        function certPDFText(content){
+            const groups=[];
+            for(const it of content.items||[]){
+                if(!it.str||!it.transform)continue;
+                const y=it.transform[5],x=it.transform[4];
+                let g=groups.find(o=>Math.abs(o.y-y)<=2);
+                if(!g){g={y,items:[]};groups.push(g);}
+                g.items.push({x,str:it.str,rtl:it.dir==='rtl'});
+            }
+            return groups.sort((a,b)=>b.y-a.y).map(g=>{
+                // Each PDF text segment already carries its logical string.
+                const rtl=g.items.filter(x=>x.rtl||/[\u0621-\u064a]/.test(x.str)).length>=g.items.length/2;
+                return g.items.sort((a,b)=>rtl?b.x-a.x:a.x-b.x).map(x=>x.str).join(' ');
+            }).join('\n');
+        }
+        async function certificateImageCanvas(file){
+            const image=await createImageBitmap(file);
+            try{
+                const factor=Math.min(2,2200/Math.max(image.width,image.height));
+                const c=document.createElement('canvas');c.width=Math.max(1,Math.round(image.width*factor));c.height=Math.max(1,Math.round(image.height*factor));
+                const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(image,0,0,c.width,c.height);return c;
+            }finally{image.close();}
+        }
+        function createCertificateReader(notify){
+            let worker=null, engineFailed=false;
+            return {
+                async read(file,teacherName) {
+                    let canvas=null, pdf=null, text='', extracted={title:'',explicit:false}, source='';
+                    try {
+                        if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){
+                            notify('استخراج النص من PDF…');
+                            const lib=await loadPortfolioPDF();
+                            const task=lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,cMapUrl:PORTFOLIO_PDF_BASE+'cmaps/',cMapPacked:true,standardFontDataUrl:PORTFOLIO_PDF_BASE+'standard_fonts/',useSystemFonts:true});
+                            pdf=await certTimeout(task.promise,30000,'PDF');
+                            const page=await pdf.getPage(1);
+                            text=certPDFText(await certTimeout(page.getTextContent(),15000,'PDF'));
+                            extracted=certificateTitle(text,teacherName);
+                            if(extracted.explicit)return {...extracted,text,source:'PDF'};
+                            // Scanned or unusual PDF: render the first certificate page and recognize it.
+                            const v0=page.getViewport({scale:1}),v=page.getViewport({scale:Math.min(3,2200/Math.max(v0.width,v0.height))});
+                            canvas=document.createElement('canvas');canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);
+                            await certTimeout(page.render({canvasContext:canvas.getContext('2d'),viewport:v}).promise,30000,'PDF');
+                        }else{canvas=await certificateImageCanvas(file);}
+                        if(engineFailed)throw new Error('OCR');
+                        if(!worker){
+                            notify('تحميل قارئ العربية لأول مرة…');
+                            const T=await loadPortfolioOCR();
+                            const pending=T.createWorker(['ara','eng'],1,{
+                                workerPath:PORTFOLIO_OCR_BASE+'dist/worker.min.js',
+                                corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',
+                                langPath:'https://tessdata.projectnaptha.com/4.0.0',
+                                logger:m=>{if(m?.status==='recognizing text')notify('قراءة النص… '+Math.round((m.progress||0)*100)+'٪');}
+                            });
+                            try{worker=await certTimeout(pending,90000,'OCR');}
+                            catch(e){engineFailed=true;pending.then(w=>w.terminate()).catch(()=>{});throw e;}
+                        }
+                        notify('قراءة نص الشهادة…');
+                        const data=(await certTimeout(worker.recognize(canvas),65000,'OCR'))?.data||{};
+                        const ocrText=String(data.text||'');
+                        const suggestion=certificateTitle(ocrText,teacherName);
+                        if(suggestion.title && (!extracted.title||suggestion.explicit)){extracted=suggestion;text=ocrText;source='OCR';}
+                        else if(!text.trim()){text=ocrText;source='OCR';}
+                        return {...extracted,text,source:source||'PDF'};
+                    } catch(e) {
+                        if(worker&&String(e?.message)==='OCR'){engineFailed=true;await worker.terminate().catch(()=>{});worker=null;}
+                        return {...extracted,text,source:extracted.title?(source||'PDF'):'',failed:!extracted.title};
+                    } finally {
+                        if(canvas){canvas.width=1;canvas.height=1;}
+                        if(pdf)await pdf.destroy().catch(()=>{});
+                    }
+                },
+                async close(){if(worker)await worker.terminate().catch(()=>{});worker=null;}
+            };
+        }
 
         function teacherPortfolioApp() {
             return {
@@ -1088,8 +1300,9 @@
                 analyticsDraft: {},
                 scheduleDraft: [],
                 trainingDraft: [],
+                bulkRows: [], bulkBusy:false, bulkSaving:false, bulkMessage:'',
                 pendingEvidenceFile: null,
-                modals: { detail:false, achievement:false, profile:false, qrModal:false, scheduleModal:false, analyticsModal:false, trainingModal:false },
+                modals: { detail:false, achievement:false, profile:false, qrModal:false, scheduleModal:false, analyticsModal:false, trainingModal:false, bulkCertificates:false },
 
                 tableOfContents: [
                     { title:'1. البيانات الشخصية والوظيفية', desc:'البيانات المهنية والمدرسة والمرحلة', link:'#profile', icon:'fa-solid fa-id-card' },
@@ -1268,6 +1481,7 @@
                     this.teacher={name:'',subject:'',school:'',stage:'',empId:'',rank:'',eduDept:'',academicYear:'',weeklyClasses:0,philosophy:'',vision:'',mission:'',avatar:'',avatarPath:'',avatarUrl:''};
                     this.achievements=[];
                     this.trainingHistory=[];
+                    this.bulkRows=[];this.bulkMessage='';this.modals.bulkCertificates=false;
                     this.profileDraft={};
                     this.analyticsDraft={};
                     this.pendingEvidenceFile=null;
@@ -1629,6 +1843,111 @@
                     const ok=await this.persistPortfolio('تم حذف الشاهد','achievement');
                     if(!ok){this.achievements=previous;return;}
                     if(item?.filePath) await this.api('delete-asset',{adminKey:this.adminKey,body:{path:item.filePath}});
+                },
+
+
+                openBulkCertificates(){
+                    if(!this.editMode||!this.adminUnlocked)return;
+                    this.openModal('bulkCertificates');
+                },
+                closeBulkCertificates(){
+                    if(this.bulkBusy||this.bulkSaving)return;
+                    this.closeModal('bulkCertificates');
+                },
+                removeBulkCertificate(index){
+                    if(this.bulkBusy||this.bulkSaving)return;
+                    this.bulkRows.splice(index,1);
+                },
+                previewBulkCertificate(index){
+                    const row=this.bulkRows[index];if(!row)return;
+                    const url=URL.createObjectURL(row.file);
+                    window.open(url,'_blank','noopener,noreferrer');
+                    setTimeout(()=>URL.revokeObjectURL(url),120000);
+                },
+                async selectBulkCertificates(event){
+                    if(this.bulkBusy||this.bulkSaving||!this.editMode||!this.adminUnlocked)return;
+                    const files=Array.from(event.target.files||[]);event.target.value='';
+                    if(!files.length)return;
+                    let rejected=0;
+                    const known=new Set(this.bulkRows.map(r=>r.fingerprint));
+                    const addedIds=[];
+                    const stamp=Date.now()*1000;
+                    for(const file of files){
+                        if(this.bulkRows.length>=30||file.size>8*1024*1024||!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type)){rejected++;continue;}
+                        const fingerprint=[file.name,file.size,file.lastModified].join('|');
+                        if(known.has(fingerprint)){rejected++;continue;}
+                        known.add(fingerprint);
+                        const id=stamp+addedIds.length;
+                        this.bulkRows.push({id,file,fingerprint,title:'',category:'dev',organization:'',status:'بانتظار القراءة',excerpt:'',uploaded:null,duplicate:this.achievements.some(a=>a.fileName===file.name)});
+                        addedIds.push(id);
+                    }
+                    if(!addedIds.length){this.bulkMessage='لم تُضف ملفات جديدة. تحقق من النوع والحجم والتكرار وحد الدفعة.';return;}
+                    this.bulkBusy=true;
+                    const reader=createCertificateReader(msg=>{this.bulkMessage=msg;});
+                    try{
+                        for(let i=0;i<addedIds.length;i++){
+                            const row=this.bulkRows.find(r=>r.id===addedIds[i]);if(!row)continue;
+                            row.status='جارٍ قراءة الشهادة '+(i+1)+' من '+addedIds.length;
+                            try{
+                                const read=await reader.read(row.file,this.teacher.name);
+                                row.title=read.title||'';
+                                row.excerpt=String(read.text||'').slice(0,2000);
+                                row.status=row.title?(read.explicit?'عنوان مستخرج من الشهادة — راجعه':'عنوان مقترح — تحقق منه'):'تعذر تحديد العنوان؛ اكتبه من الشهادة';
+                            }catch(_){row.status='تعذر تحديد العنوان؛ اكتبه من الشهادة';}
+                        }
+                    }finally{
+                        await reader.close().catch(()=>{});
+                        this.bulkBusy=false;
+                        this.bulkMessage='انتهت قراءة '+addedIds.length+' شهادة. راجع العناوين قبل الحفظ.'+(rejected?' لم تُضف '+rejected+' من الملفات المكررة أو غير المدعومة أو التي تجاوزت الحد.':'');
+                    }
+                },
+                async saveBulkCertificates(){
+                    if(this.bulkBusy||this.bulkSaving||this.saving||!this.editMode||!this.adminUnlocked||!this.bulkRows.length)return;
+                    if(this.bulkRows.some(r=>!String(r.title||'').trim())){this.bulkMessage='أكمل العناوين الفارغة أو أزل الشهادات التي لا تريد تسجيلها.';return;}
+                    this.bulkSaving=true;
+                    const rows=[...this.bulkRows], previous=this.achievements;
+                    const saved=[], failed=[];
+                    try{
+                        for(let i=0;i<rows.length;i++){
+                            const r=rows[i];
+                            this.bulkMessage='رفع الشهادة '+(i+1)+' من '+rows.length+'…';
+                            try{
+                                if(!r.uploaded){
+                                    const asset=await this.uploadAsset(r.file,'evidence');
+                                    if(!asset?.path||!asset?.fileType)throw new Error('upload');
+                                    r.uploaded=asset;
+                                }
+                                const a=r.uploaded;
+                                saved.push({id:r.id,title:String(r.title).trim(),category:r.category,organization:String(r.organization||'').trim(),date:'',summary:'شهادة موثقة بالمرفق',details:'',image:'',filePath:a.path,fileName:a.fileName||r.file.name,fileType:a.fileType,fileUrl:a.url||'',externalUrl:'',isSample:false});
+                                r.status='رُفع الملف؛ بانتظار الحفظ';
+                            }catch(_){r.status='تعذر رفع الملف — أعد المحاولة';failed.push(r);}
+                        }
+                        if(!saved.length){this.bulkMessage='لم تُرفع أي شهادة. تحقق من الاتصال ثم أعد المحاولة.';return;}
+                        const ids=new Set(saved.map(a=>String(a.id)));
+                        this.achievements=[...saved,...previous.filter(a=>!ids.has(String(a.id)))];
+                        const ok=await this.persistPortfolio('تم حفظ الشهادات','achievement');
+                        if(!ok){
+                            this.achievements=previous;
+                            this.bulkMessage='تعذر تأكيد الحفظ. القائمة والملفات المرفوعة محفوظة مؤقتًا في هذه الصفحة؛ أعد المحاولة دون إعادة اختيارها.';
+                            return;
+                        }
+                        // Confirm that the actual database contains every evidence record, not just a successful response.
+                        const check=await this.api('admin-load',{adminKey:this.adminKey});
+                        const actual=check.data?.state?.achievements;
+                        const verified=check.response.ok&&Array.isArray(actual)&&saved.every(item=>actual.some(a=>String(a.id)===String(item.id)&&a.filePath===item.filePath&&a.title===item.title));
+                        if(!verified){
+                            this.achievements=previous;
+                            this.bulkMessage='لم نستطع التأكد من جميع الشهادات في قاعدة البيانات. أعد المحاولة؛ لن تُرفع الملفات المرفوعة مرة أخرى.';
+                            return;
+                        }
+                        this.bulkRows=this.bulkRows.filter(r=>!ids.has(String(r.id)));
+                        this.selectedCategory='all';
+                        this.bulkMessage='تم تسجيل '+saved.length+' شهادة كشواهد مستقلة والتحقق من حفظها.'+(failed.length?' تعذر رفع '+failed.length+' شهادة؛ بقيت في القائمة لإعادة المحاولة.':'');
+                        this.showToast('تم تسجيل '+saved.length+' شهادة بنجاح','success');
+                    }catch(_){
+                        this.achievements=previous;
+                        this.bulkMessage='تعذر إكمال الحفظ. لم تُحذف الملفات المرفوعة؛ أعد المحاولة من القائمة.';
+                    }finally{this.bulkSaving=false;}
                 },
 
                 openTrainingModal(){this.trainingDraft=JSON.parse(JSON.stringify(this.trainingHistory));this.openModal('trainingModal');},
