@@ -251,6 +251,10 @@
     </div>
 
     <main x-show="accessReady" x-cloak class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+        <div x-show="adminUnlocked && editMode" class="no-print flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-teal-700/60 bg-teal-950/50 p-4 sm:p-5">
+            <div><h2 class="font-black text-white text-lg">إدارة الأقسام</h2><p class="text-sm text-teal-100/75 mt-1">تحكم في ظهور الأقسام والشواهد في الملف الإلكتروني والطباعة، مع إمكانية الاستعادة.</p><p x-show="archivedCount" class="text-xs text-amber-300 mt-1" x-text="archivedCount + ' أقسام ومحاور مخفية'"></p></div>
+            <button type="button" @click="openSectionsManager()" :disabled="saving || layoutSaving" class="bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white font-bold px-5 py-3 rounded-xl"><i class="fa-solid fa-sliders ml-2"></i>إدارة الأقسام</button>
+        </div>
         <div class="print-only mb-8 border-b-2 border-slate-800 pb-5">
             <div class="text-center font-bold text-sm leading-7">
                 <div>المملكة العربية السعودية</div>
@@ -269,7 +273,7 @@
         <div class="print-only print-footer">ملف الإنجاز المهني — <span x-text="teacher.name"></span> — </div>
 
         <!-- SECTION 1: OFFICIAL COVER & TEACHER PROFILE CARD -->
-        <section id="profile" class="relative rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-teal-950/40 p-6 sm:p-10 border border-slate-800/90 shadow-2xl overflow-hidden print-card">
+        <section id="profile" x-show="sectionVisible('profile')" class="relative rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-teal-950/40 p-6 sm:p-10 border border-slate-800/90 shadow-2xl overflow-hidden print-card">
             
             <div class="flex items-center justify-between border-b border-slate-800/80 pb-6 mb-8 text-xs font-bold text-slate-400">
                 <div class="flex items-center gap-2">
@@ -334,7 +338,7 @@
         </section>
 
         <!-- SECTION 2: TABLE OF CONTENTS SECTION -->
-        <section id="index-section" class="bg-slate-900/90 rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6 print-card">
+        <section id="index-section" x-show="sectionVisible('index-section')" class="bg-slate-900/90 rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6 print-card">
             <div class="flex items-center justify-between border-b border-slate-800 pb-4">
                 <div>
                     <h3 class="text-2xl font-black text-white flex items-center gap-3">
@@ -367,7 +371,7 @@
         </section>
 
         <!-- SECTION 3: EDUCATIONAL PHILOSOPHY & CODE OF ETHICS -->
-        <section id="philosophy" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <section id="philosophy" x-show="sectionVisible('philosophy')" class="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div class="bg-slate-900/90 rounded-2xl p-6 border border-slate-800 relative overflow-hidden print-card">
                 <div class="w-10 h-10 rounded-xl bg-teal-500/10 flex items-center justify-center text-teal-400 text-xl mb-4">
                     <i class="fa-solid fa-lightbulb"></i>
@@ -400,7 +404,7 @@
         </section>
 
         <!-- SECTION 4: WEEKLY SCHOOL SCHEDULE TABLE -->
-        <section id="schedule" class="bg-slate-900/90 rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6 print-card">
+        <section id="schedule" x-show="sectionVisible('schedule')" class="bg-slate-900/90 rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6 print-card">
             <div class="flex items-center justify-between border-b border-slate-800 pb-4">
                 <div>
                     <h3 class="text-2xl font-black text-white flex items-center gap-3">
@@ -454,7 +458,7 @@
         </section>
 
         <!-- SECTION 5: PORTFOLIO DOMAINS & EVIDENCE GALLERY -->
-        <section id="domains" x-show="adminUnlocked || generalAchievements.length > 0" class="space-y-6">
+        <section id="domains" x-show="sectionVisible('domains') && (adminUnlocked || generalAchievements.length > 0)" class="space-y-6">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
                 <div>
                     <h3 class="text-2xl font-black text-white flex items-center gap-3">
@@ -478,7 +482,7 @@
                         class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
                     جميع الشواهد (<span x-text="generalAchievements.length"></span>)
                 </button>
-                <template x-for="cat in categories" :key="cat.id">
+                <template x-for="cat in activeCategories" :key="cat.id">
                     <div class="inline-flex items-stretch gap-1"><button @click="selectCategory(cat.id)" 
                             :class="selectedCategory === cat.id ? 'bg-teal-600 text-white shadow-lg' : 'bg-slate-900 text-slate-400 hover:bg-slate-800 border border-slate-800'"
                             class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5">
@@ -547,7 +551,7 @@
 
 
         <!-- JOB PERFORMANCE: official teacher criteria, using existing protected evidence storage -->
-        <section id="performance" x-show="accessReady" class="space-y-5 scroll-mt-24">
+        <section id="performance" x-show="sectionVisible('performance') && (accessReady)" class="space-y-5 scroll-mt-24">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
                 <div>
                     <h3 class="text-2xl font-black text-white flex items-center gap-3"><span class="w-3 h-8 bg-teal-500 rounded-full"></span> الأداء الوظيفي</h3>
@@ -556,13 +560,13 @@
                 <a href="https://www.moe.gov.sa/ar/performance/Documents/Guide-for-Educational-Job-Holders.pdf#page=14" target="_blank" rel="noopener noreferrer" class="text-sm text-teal-300 underline underline-offset-4">دليل وزارة التعليم</a>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div class="rounded-2xl border border-slate-700 bg-slate-900 p-4"><p class="text-sm text-slate-400">العناصر الموثّقة</p><p class="text-2xl font-black text-white mt-1" x-text="performanceCovered + ' / ' + performanceCriteria.length"></p></div>
+                <div class="rounded-2xl border border-slate-700 bg-slate-900 p-4"><p class="text-sm text-slate-400">العناصر الموثّقة</p><p class="text-2xl font-black text-white mt-1" x-text="performanceCovered + ' / ' + activePerformanceCriteria.length"></p></div>
                 <div class="rounded-2xl border border-slate-700 bg-slate-900 p-4"><p class="text-sm text-slate-400">الشواهد الفريدة المرتبطة</p><p class="text-2xl font-black text-teal-300 mt-1" x-text="performanceEvidenceCount"></p></div>
                 <div class="rounded-2xl border border-slate-700 bg-slate-900 p-4"><p class="text-sm text-slate-400">اكتمال توثيق العناصر</p><p class="text-2xl font-black text-teal-300 mt-1" x-text="performanceCoveragePercent + '٪'"></p><div class="h-2 rounded-full bg-slate-800 mt-2 overflow-hidden"><div class="h-full bg-teal-500" :style="'width:' + performanceCoveragePercent + '%'"></div></div></div>
             </div>
-            <p class="text-sm text-slate-400">نسبة التوثيق للمتابعة فقط، ولا تمثل درجة تقييم الأداء الوظيفي.</p>
+            <p class="text-sm text-slate-400">نسبة توثيق المعايير الظاهرة للمتابعة فقط، ولا تمثل درجة تقييم الأداء الوظيفي.</p>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                <template x-for="(criterion, position) in performanceCriteria" :key="criterion.id">
+                <template x-for="(criterion, position) in activePerformanceCriteria" :key="criterion.id">
                     <article class="rounded-2xl bg-slate-900 border border-slate-700 overflow-hidden">
                         <div class="p-4 sm:p-5 space-y-3">
                             <div class="flex gap-3 items-start">
@@ -598,7 +602,7 @@
         </section>
 
         <!-- SECTION 6: STUDENT PERFORMANCE & LEARNING ANALYTICS -->
-        <section id="analytics" x-show="analytics.enabled || (editMode && !printMode)" class="bg-slate-900/90 rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6 print-card">
+        <section id="analytics" x-show="sectionVisible('analytics') && (analytics.enabled || (editMode && !printMode))" class="bg-slate-900/90 rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6 print-card">
             <div class="flex items-center justify-between gap-4 border-b border-slate-800 pb-4">
                 <div>
                     <h3 class="text-2xl font-black text-white flex items-center gap-3">
@@ -651,7 +655,7 @@
         </section>
 
         <!-- SECTION 7: PROFESSIONAL DEVELOPMENT TIMELINE -->
-        <section id="dev-timeline" x-show="adminUnlocked || visibleTrainingHistory.length > 0" class="bg-slate-900/90 rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6 print-card">
+        <section id="dev-timeline" x-show="sectionVisible('dev-timeline') && (adminUnlocked || visibleTrainingHistory.length > 0)" class="bg-slate-900/90 rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6 print-card">
             <div class="flex items-center justify-between border-b border-slate-800 pb-4">
                 <h3 class="text-xl font-bold text-white flex items-center gap-2">
                     <i class="fa-solid fa-graduation-cap text-teal-400"></i>
@@ -688,7 +692,7 @@
 
         <!-- Independent A4 layout. The same accessReady gate protects this report. -->
         <div class="portfolio-print" x-cloak>
-            <div class="pp-cover">
+            <div class="pp-cover" x-show="sectionVisible('print-cover')">
                 <div class="pp-official">المملكة العربية السعودية<br>وزارة التعليم<br><span x-text="teacher.eduDept"></span><br><span x-text="teacher.school"></span></div>
                 <div class="pp-cover-main">
                     <div class="pp-kicker">التوثيق المهني وشواهد الأداء</div>
@@ -701,21 +705,14 @@
                 <div class="pp-label">ملف مهني يوثق الممارسات التعليمية والشواهد والتطوير المستمر</div>
             </div>
 
-            <div class="pp-section">
+            <div class="pp-section" x-show="sectionVisible('index-section')">
                 <h2>فهرس المحتويات</h2>
                 <table class="pp-table pp-toc"><tbody>
-                    <tr><td>١</td><td>البيانات المهنية</td></tr>
-                    <tr><td>٢</td><td>الفلسفة التربوية والرؤية والرسالة</td></tr>
-                    <tr><td>٣</td><td>الجدول المدرسي الأسبوعي</td></tr>
-                    <tr><td>٤</td><td>شواهد الإنجاز</td></tr>
-                    <tr><td>٥</td><td>الأداء الوظيفي والشواهد</td></tr>
-                    <tr x-show="analytics.enabled"><td>٦</td><td>تحليل النتائج ونواتج التعلم</td></tr>
-                    <tr><td x-text="analytics.enabled ? '٧' : '٦'"></td><td>التطوير المهني</td></tr>
-                    <tr><td x-text="analytics.enabled ? '٨' : '٧'"></td><td>اعتماد ملف الإنجاز</td></tr>
+                    <template x-for="(item,i) in printSections" :key="item.id"><tr><td x-text="(i+1).toLocaleString('ar-SA')"></td><td x-text="item.title"></td></tr></template>
                 </tbody></table>
             </div>
-            <div class="pp-section">
-                <h2>١ | البيانات المهنية</h2>
+            <div class="pp-section" x-show="sectionVisible('profile')">
+                <h2 x-text="printSectionTitle('profile')"></h2>
                 <table class="pp-table"><tbody>
                     <tr><th>اسم المعلم</th><td x-text="teacher.name || '—'"></td></tr>
                     <tr><th>المادة</th><td x-text="teacher.subject || '—'"></td></tr>
@@ -726,25 +723,25 @@
                     <tr><th>العام الدراسي</th><td x-text="teacher.academicYear || '—'"></td></tr>
                 </tbody></table>
             </div>
-            <div class="pp-section pp-newpage">
-                <h2>٢ | الفلسفة التربوية والرؤية والرسالة</h2>
+            <div class="pp-section pp-newpage" x-show="sectionVisible('philosophy')">
+                <h2 x-text="printSectionTitle('philosophy')"></h2>
                 <div class="pp-copy"><h3>الفلسفة التربوية</h3><p x-text="teacher.philosophy || 'لم تُضف بعد.'"></p></div>
                 <div class="pp-copy"><h3>الرؤية</h3><p x-text="teacher.vision || 'لم تُضف بعد.'"></p></div>
                 <div class="pp-copy"><h3>الرسالة</h3><p x-text="teacher.mission || 'لم تُضف بعد.'"></p></div>
                 <div class="pp-copy"><h3>الميثاق الأخلاقي والتوجيهات</h3><p>الالتزام بأخلاقيات مهنة التعليم، ومراعاة الفروق الفردية، وتعزيز قيم المواطنة والانتماء الوطني، والتطوير المستمر لمهارات التدريس الرقمية.</p></div>
             </div>
-            <div class="pp-section">
-                <h2>٣ | الجدول المدرسي الأسبوعي</h2>
+            <div class="pp-section" x-show="sectionVisible('schedule')">
+                <h2 x-text="printSectionTitle('schedule')"></h2>
                 <table class="pp-table pp-schedule">
                     <thead><tr><th>اليوم</th><th>الأولى</th><th>الثانية</th><th>الثالثة</th><th>الرابعة</th><th>الخامسة</th><th>السادسة</th><th>السابعة</th></tr></thead>
                     <tbody><template x-for="(day, di) in schedule" :key="di"><tr><th x-text="day.dayName"></th><template x-for="(period, pi) in day.periods" :key="pi"><td><div x-text="period ? (periodClass(period) || '—') : '—'"></div><div x-show="period && periodType(period) === 'class'" x-text="periodSubject(period)"></div></td></template></tr></template></tbody>
                 </table>
             </div>
-            <div class="pp-section pp-newpage">
-                <h2>٤ | شواهد الإنجاز</h2>
+            <div class="pp-section pp-newpage" x-show="sectionVisible('domains')">
+                <h2 x-text="printSectionTitle('domains')"></h2>
                 <p class="pp-meta" x-text="'عدد الشواهد الفعلية: ' + generalAchievements.filter(a => !a.isSample).length"></p>
                 <p x-show="!generalAchievements.some(a => !a.isSample)">لا توجد شواهد فعلية مضافة حتى الآن.</p>
-                <template x-for="group in [...categories, {id:'__other',name:'شواهد أخرى'}]" :key="group.id">
+                <template x-for="group in [...activeCategories, {id:'__other',name:'شواهد أخرى'}]" :key="group.id">
                     <div class="pp-category" x-show="generalAchievements.some(a => !a.isSample && (group.id === '__other' ? !categories.some(c => c.id === a.category) : a.category === group.id))">
                         <h3 x-text="group.name"></h3>
                         <template x-for="item in generalAchievements.filter(a => !a.isSample && (group.id === '__other' ? !categories.some(c => c.id === a.category) : a.category === group.id))" :key="item.id">
@@ -760,16 +757,16 @@
                     </div>
                 </template>
             </div>
-            <div class="pp-section pp-newpage">
-                <h2>٥ | الأداء الوظيفي والشواهد</h2>
-                <p class="pp-meta" x-text="'العناصر الموثقة: ' + performanceCovered + ' من ' + performanceCriteria.length + ' | الشواهد الفريدة: ' + performanceEvidenceCount"></p>
+            <div class="pp-section pp-newpage" x-show="sectionVisible('performance')">
+                <h2 x-text="printSectionTitle('performance')"></h2>
+                <p class="pp-meta" x-text="'العناصر الموثقة: ' + performanceCovered + ' من ' + activePerformanceCriteria.length + ' | الشواهد الفريدة: ' + performanceEvidenceCount"></p>
                 <table class="pp-table"><thead><tr><th>عنصر التقييم</th><th style="width:15%">الوزن</th><th>الشواهد المرتبطة</th></tr></thead>
-                    <tbody><template x-for="criterion in performanceCriteria" :key="criterion.id"><tr><td x-text="criterion.name"></td><td x-text="criterion.weight + '٪'"></td><td><p x-show="!performanceEvidence(criterion.id).length">لا توجد شواهد بعد</p><template x-for="item in performanceEvidence(criterion.id)" :key="item.id"><div style="margin:1.5mm 0; break-inside:avoid"><strong x-text="item.title"></strong><p class="pp-label" x-show="item.fileName" x-text="item.fileName"></p></div></template></td></tr></template></tbody>
+                    <tbody><template x-for="criterion in activePerformanceCriteria" :key="criterion.id"><tr><td x-text="criterion.name"></td><td x-text="criterion.weight + '٪'"></td><td><p x-show="!performanceEvidence(criterion.id).length">لا توجد شواهد بعد</p><template x-for="item in performanceEvidence(criterion.id)" :key="item.id"><div style="margin:1.5mm 0; break-inside:avoid"><strong x-text="item.title"></strong><p class="pp-label" x-show="item.fileName" x-text="item.fileName"></p></div></template></td></tr></template></tbody>
                 </table>
                 <p class="pp-label">المصدر: الدليل الإرشادي لإدارة الأداء الوظيفي لشاغلي الوظائف التعليمية، نموذج تقييم أداء المعلم. نسبة التوثيق لا تمثل درجة التقييم.</p>
             </div>
-            <div class="pp-section pp-newpage" x-show="analytics.enabled">
-                <h2>٦ | تحليل النتائج ونواتج التعلم</h2>
+            <div class="pp-section pp-newpage" x-show="sectionVisible('analytics') && analytics.enabled">
+                <h2 x-text="printSectionTitle('analytics')"></h2>
                 <table class="pp-table"><tbody>
                     <tr><th>نسبة النجاح</th><td x-text="analytics.passRate + '%'"></td><th>نسبة التفوق</th><td x-text="analytics.excellentRate + '%'"></td></tr>
                     <tr><th>المستفيدون من العلاج</th><td x-text="analytics.remedialStudents"></td><th>الإثراء / الموهوبون</th><td x-text="analytics.giftedStudents"></td></tr>
@@ -778,16 +775,16 @@
                 </tbody></table>
                 <div class="pp-copy"><h3>ملخص الخطة العلاجية والإثرائية</h3><p x-text="analytics.summaryText"></p><p class="pp-label" x-show="analytics.sourceNote" x-text="'مصدر البيانات: ' + analytics.sourceNote"></p></div>
             </div>
-            <div class="pp-section pp-newpage">
-                <h2 x-text="(analytics.enabled ? '٧' : '٦') + ' | التطوير المهني'"></h2>
+            <div class="pp-section pp-newpage" x-show="sectionVisible('dev-timeline')">
+                <h2 x-text="printSectionTitle('dev-timeline')"></h2>
                 <p x-show="!visibleTrainingHistory.some(t => !t.isSample)">لا توجد دورات فعلية مسجلة حتى الآن.</p>
                 <table class="pp-table" x-show="visibleTrainingHistory.some(t => !t.isSample)">
                     <thead><tr><th style="width:19%">التاريخ</th><th style="width:39%">الدورة / الورشة</th><th>الجهة المنظمة</th><th style="width:15%">الساعات</th></tr></thead>
                     <tbody><template x-for="(item, i) in visibleTrainingHistory.filter(t => !t.isSample)" :key="i"><tr><td x-text="item.date"></td><td x-text="item.course"></td><td x-text="item.provider"></td><td x-text="item.hours"></td></tr></template></tbody>
                 </table>
             </div>
-            <div class="pp-section pp-approval">
-                <h2 x-text="(analytics.enabled ? '٨' : '٧') + ' | اعتماد ملف الإنجاز'"></h2>
+            <div class="pp-section pp-approval" x-show="sectionVisible('print-approval')">
+                <h2 x-text="printSectionTitle('print-approval')"></h2>
                 <div class="pp-sign"><div><strong>المعلم</strong><div class="pp-line"></div><p x-text="teacher.name"></p></div><div><strong>مدير المدرسة</strong><div class="pp-line"></div><p>التوقيع والختم</p></div></div>
             </div>
         </div>
@@ -850,6 +847,27 @@
                 </button>
                 <button @click="closeModal('qrModal')" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold hover:bg-slate-700 transition">إغلاق</button>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Section visibility manager -->
+    <div x-show="modals.sectionsManager && adminUnlocked && editMode" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-sm no-print" role="dialog" aria-modal="true" aria-label="إدارة أقسام ملف الإنجاز" @keydown.escape.window="closeSectionsManager()">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl" @click.outside="closeSectionsManager()">
+            <div class="p-5 border-b border-slate-700 flex items-start justify-between gap-4"><div><h3 class="text-xl font-black text-white">إدارة أقسام ملف الإنجاز</h3><p class="text-sm text-slate-400 mt-2">اختر ما تريد حذفه من العرض، ثم احفظ. لن تُحذف الملفات أو البيانات نهائيًا؛ يمكنك استعادتها. الشاهد المرتبط بمعيار ظاهر يبقى ظاهرًا في ذلك المعيار.</p></div><button type="button" :disabled="layoutSaving" @click="closeSectionsManager()" class="text-slate-300 hover:text-white p-2" aria-label="إغلاق"><i class="fa-solid fa-xmark text-xl"></i></button></div>
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-5">
+                <template x-for="group in layoutGroups" :key="group.name">
+                    <div class="space-y-2">
+                        <h4 class="font-bold text-teal-300" x-text="group.name"></h4>
+                        <template x-for="item in group.items" :key="item.id">
+                            <div class="flex items-center gap-3 justify-between rounded-xl border border-slate-700 bg-slate-950/40 px-3 py-3">
+                                <div class="min-w-0"><p class="font-bold text-white text-sm" x-text="item.name"></p><p class="text-xs mt-1" :class="isDraftArchived(group.scope,item.id)?'text-amber-300':'text-slate-400'" x-text="isDraftArchived(group.scope,item.id)?'محذوف من العرض':'ظاهر حسب إعدادات الملف'"></p></div>
+                                <button type="button" :disabled="layoutSaving" @click="toggleLayoutDraft(group.scope,item.id)" :class="isDraftArchived(group.scope,item.id)?'bg-teal-950 text-teal-200 border-teal-700':'bg-rose-950/40 text-rose-200 border-rose-800'" class="shrink-0 border px-3 py-2 rounded-xl text-xs font-bold disabled:opacity-50"><i :class="isDraftArchived(group.scope,item.id)?'fa-solid fa-rotate-left':'fa-solid fa-trash-can'" class="ml-1"></i><span x-text="isDraftArchived(group.scope,item.id)?'استعادة':'حذف من العرض'"></span></button>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+            <div class="p-4 border-t border-slate-700 flex flex-wrap gap-3 items-center justify-between"><span class="text-sm text-slate-300" x-text="draftArchivedCount + ' أقسام ومحاور مخفية بعد الحفظ'"></span><div class="flex gap-2"><button type="button" :disabled="layoutSaving" @click="closeSectionsManager()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-sm">إلغاء</button><button type="button" :disabled="layoutSaving" @click="saveSectionLayout()" class="px-4 py-2.5 rounded-xl bg-teal-600 text-white font-bold text-sm disabled:opacity-50" x-text="layoutSaving?'جارٍ الحفظ...':'حفظ التغييرات'"></button></div></div>
         </div>
     </div>
 
@@ -1428,17 +1446,20 @@
                 trainingDraft: [],
                 bulkRows: [], bulkBusy:false, bulkSaving:false, bulkMessage:'', bulkCategory:'plan',
                 pendingEvidenceFile: null,
-                modals: { detail:false, achievement:false, profile:false, qrModal:false, scheduleModal:false, analyticsModal:false, trainingModal:false, bulkCertificates:false, performanceLink:false },
+                modals: { detail:false, achievement:false, profile:false, qrModal:false, scheduleModal:false, analyticsModal:false, trainingModal:false, bulkCertificates:false, performanceLink:false, sectionsManager:false },
 
-                tableOfContents: [
-                    { title:'1. البيانات الشخصية والوظيفية', desc:'البيانات المهنية والمدرسة والمرحلة', link:'#profile', icon:'fa-solid fa-id-card' },
-                    { title:'2. فهرس ملف الإنجاز الرسمي', desc:'الوصول السريع إلى مكونات الملف', link:'#index-section', icon:'fa-solid fa-list-ol' },
-                    { title:'3. الفلسفة التربوية والرؤية', desc:'الرؤية والرسالة والميثاق المهني', link:'#philosophy', icon:'fa-solid fa-lightbulb' },
-                    { title:'4. الجدول المدرسي الأسبوعي', desc:'الحصص والانتظار والنشاط', link:'#schedule', icon:'fa-solid fa-calendar-days' },
-                    { title:'5. شواهد الإنجاز والمعايير', desc:'الشواهد والملفات المهنية المصنفة', link:'#domains', icon:'fa-solid fa-folder-open' },
-                    { title:'6. الأداء الوظيفي', desc:'عناصر تقييم المعلم والشواهد المرتبطة بها', link:'#performance', icon:'fa-solid fa-list-check' },
-                    { title:'7. تحليل النتائج ونواتج التعلم', desc:'يظهر بعد اعتماد البيانات الفعلية', link:'#analytics', icon:'fa-solid fa-chart-line' },
-                    { title:'8. التطوير المهني', desc:'الدورات والورش والساعات التدريبية', link:'#dev-timeline', icon:'fa-solid fa-graduation-cap' }
+                sectionVisibility: {sections:[],categories:[],criteria:[]},
+                layoutDraft: {sections:[],categories:[],criteria:[]},
+                layoutSaving:false,
+                sectionDefinitions: [
+                    { title:'البيانات الشخصية والوظيفية', desc:'البيانات المهنية والمدرسة والمرحلة', link:'#profile', icon:'fa-solid fa-id-card' },
+                    { title:'فهرس ملف الإنجاز الرسمي', desc:'الوصول السريع إلى مكونات الملف', link:'#index-section', icon:'fa-solid fa-list-ol' },
+                    { title:'الفلسفة التربوية والرؤية', desc:'الرؤية والرسالة والميثاق المهني', link:'#philosophy', icon:'fa-solid fa-lightbulb' },
+                    { title:'الجدول المدرسي الأسبوعي', desc:'الحصص والانتظار والنشاط', link:'#schedule', icon:'fa-solid fa-calendar-days' },
+                    { title:'شواهد الإنجاز والمعايير', desc:'الشواهد والملفات المهنية المصنفة', link:'#domains', icon:'fa-solid fa-folder-open' },
+                    { title:'الأداء الوظيفي', desc:'عناصر تقييم المعلم والشواهد المرتبطة بها', link:'#performance', icon:'fa-solid fa-list-check' },
+                    { title:'تحليل النتائج ونواتج التعلم', desc:'يظهر بعد اعتماد البيانات الفعلية', link:'#analytics', icon:'fa-solid fa-chart-line' },
+                    { title:'التطوير المهني', desc:'الدورات والورش والساعات التدريبية', link:'#dev-timeline', icon:'fa-solid fa-graduation-cap' }
                 ],
                 categories: [
                     {id:'plan',name:'التخطيط وإعداد الدروس',icon:'fa-solid fa-book-bookmark'},
@@ -1589,8 +1610,62 @@
                     }
                 },
 
+                normalizeVisibility(value) {
+                    const v=value && typeof value==='object'?value:{};
+                    const allowed={sections:[...this.sectionDefinitions.map(s=>s.link.slice(1)),'print-cover','print-approval'],categories:[...this.categories.map(c=>c.id),'__other'],criteria:this.performanceCriteria.map(c=>c.id)};
+                    return Object.fromEntries(Object.entries(allowed).map(([key,ids])=>[key,ids.filter(id=>Array.isArray(v[key])&&v[key].includes(id))]));
+                },
+                sectionVisible(id){return !this.sectionVisibility.sections.includes(id);},
+                get tableOfContents(){return this.sectionDefinitions.filter(s=>this.sectionVisible(s.link.slice(1)));},
+                get activeCategories(){return this.sectionVisible('domains')?this.categories.filter(c=>!this.sectionVisibility.categories.includes(c.id)):[];},
+                get activePerformanceCriteria(){return this.sectionVisible('performance')?this.performanceCriteria.filter(c=>!this.sectionVisibility.criteria.includes(c.id)):[];},
+                get layoutGroups(){return [
+                    {scope:'sections',name:'الأقسام الرئيسية',items:this.sectionDefinitions.map(s=>({id:s.link.slice(1),name:s.title}))},
+                    {scope:'categories',name:'محاور الشواهد',items:[...this.categories,{id:'__other',name:'شواهد أخرى'}]},
+                    {scope:'criteria',name:'معايير الأداء الوظيفي',items:this.performanceCriteria},
+                    {scope:'sections',name:'صفحات الطباعة',items:[{id:'print-cover',name:'غلاف ملف الإنجاز'},{id:'print-approval',name:'صفحة الاعتماد'}]}
+                ];},
+                get archivedCount(){return Object.values(this.sectionVisibility).reduce((n,v)=>n+v.length,0);},
+                get draftArchivedCount(){return Object.values(this.layoutDraft).reduce((n,v)=>n+v.length,0);},
+                isDraftArchived(scope,id){return this.layoutDraft[scope].includes(id);},
+                openSectionsManager(){
+                    if(!this.adminUnlocked||!this.editMode||this.saving||this.layoutSaving)return;
+                    this.layoutDraft=this.normalizeVisibility(this.sectionVisibility);
+                    this.openModal('sectionsManager');
+                },
+                toggleLayoutDraft(scope,id){
+                    if(this.layoutSaving)return;
+                    const next=this.isDraftArchived(scope,id)?this.layoutDraft[scope].filter(x=>x!==id):[...this.layoutDraft[scope],id];
+                    this.layoutDraft=this.normalizeVisibility({...this.layoutDraft,[scope]:next});
+                },
+                closeSectionsManager(){if(!this.layoutSaving)this.closeModal('sectionsManager');},
+                async saveSectionLayout(){
+                    if(!this.adminUnlocked||!this.editMode||this.saving||this.layoutSaving)return;
+                    const draft=this.normalizeVisibility(this.layoutDraft);
+                    this.layoutSaving=true;this.saving=true;
+                    try{
+                        const result=await this.api('save-layout',{adminKey:this.adminKey,body:{visibility:draft}});
+                        if(!result.response.ok||!result.data?.ok)throw new Error('save');
+                        const check=await this.api('admin-load',{adminKey:this.adminKey});
+                        if(!check.response.ok||!check.data?.state)throw new Error('verify');
+                        const actual=this.normalizeVisibility(check.data.state.sectionVisibility);
+                        if(JSON.stringify(actual)!==JSON.stringify(draft))throw new Error('verify');
+                        this.sectionVisibility=actual;
+                        this.lastSavedAt=check.data.updated_at||this.lastSavedAt;
+                        if(this.selectedCategory!=='all'&&!this.activeCategories.some(c=>c.id===this.selectedCategory))this.selectedCategory='all';
+                        this.closeModal('sectionsManager');
+                        this.showToast('تم حفظ الأقسام والتحقق منها. الشواهد محفوظة.','success');
+                    }catch(e){this.showToast(e.message==='verify'?'تعذر تأكيد الحفظ؛ أعد فتح الملف للتحقق.':'تعذر حفظ الأقسام؛ لم يتم تأكيد التغيير. حاول مجددًا.','error');}
+                    finally{this.layoutSaving=false;this.saving=false;}
+                },
+                get printSections(){
+                    return [{id:'profile',title:'البيانات المهنية'},{id:'philosophy',title:'الفلسفة التربوية والرؤية والرسالة'},{id:'schedule',title:'الجدول المدرسي الأسبوعي'},{id:'domains',title:'شواهد الإنجاز'},{id:'performance',title:'الأداء الوظيفي والشواهد'},{id:'analytics',title:'تحليل النتائج ونواتج التعلم'},{id:'dev-timeline',title:'التطوير المهني'},{id:'print-approval',title:'اعتماد ملف الإنجاز'}].filter(s=>this.sectionVisible(s.id)&&(s.id!=='analytics'||this.analytics.enabled));
+                },
+                printSectionTitle(id){const i=this.printSections.findIndex(s=>s.id===id);return i<0?'':(i+1).toLocaleString('ar-SA')+' | '+this.printSections[i].title;},
+
                 applyState(state, admin=false) {
                     if (!state || typeof state!=='object') return;
+                    this.sectionVisibility=this.normalizeVisibility(state.sectionVisibility);
                     if (state.teacher) {
                         this.teacher={...this.teacher,...state.teacher};
                         if (state.teacher.avatarUrl) this.teacher.avatar=state.teacher.avatarUrl;
@@ -1689,6 +1764,7 @@
                     this.achievements=[];
                     this.trainingHistory=[];
                     this.bulkRows=[];this.bulkMessage='';this.modals.bulkCertificates=false;this.performanceLinkIds=[];this.performanceLinkCriterion='';this.modals.performanceLink=false;
+                    this.sectionVisibility=this.normalizeVisibility(null);this.layoutDraft=this.normalizeVisibility(null);this.modals.sectionsManager=false;
                     this.profileDraft={};
                     this.analyticsDraft={};
                     this.pendingEvidenceFile=null;
@@ -1707,7 +1783,8 @@
                         schedule:this.schedule,
                         analytics:this.analytics,
                         achievements,
-                        trainingHistory:this.trainingHistory
+                        trainingHistory:this.trainingHistory,
+                        sectionVisibility:this.sectionVisibility
                     };
                 },
 
@@ -1884,13 +1961,13 @@
 
                 get visibleAchievements(){return (this.adminUnlocked && !this.printMode)?this.achievements:this.achievements.filter(x=>!x.isSample);},
                 get visibleTrainingHistory(){return (this.adminUnlocked && !this.printMode)?this.trainingHistory:this.trainingHistory.filter(x=>!x.isSample);},
-                get allCategories(){return [...this.categories,...this.performanceCriteria];},
-                get generalAchievements(){return this.visibleAchievements.filter(a=>!this.performanceCriteria.some(c=>c.id===a.category));},
+                get allCategories(){return [...this.activeCategories,...this.activePerformanceCriteria];},
+                get generalAchievements(){return this.sectionVisible('domains')?this.visibleAchievements.filter(a=>!this.performanceCriteria.some(c=>c.id===a.category)&&!this.sectionVisibility.categories.includes(this.categories.some(c=>c.id===a.category)?a.category:'__other')):[];},
                 get filteredAchievements(){return this.selectedCategory==='all'?this.generalAchievements:this.generalAchievements.filter(a=>a.category===this.selectedCategory);},
-                performanceEvidence(id){return this.visibleAchievements.filter(a=>!a.isSample&&(a.category===id||(Array.isArray(a.performanceIds)&&a.performanceIds.includes(id))));},
-                get performanceCovered(){return this.performanceCriteria.filter(c=>this.performanceEvidence(c.id).length>0).length;},
-                get performanceCoveragePercent(){return Math.round(this.performanceCovered/this.performanceCriteria.length*100);},
-                get performanceEvidenceCount(){return new Set(this.performanceCriteria.flatMap(c=>this.performanceEvidence(c.id).map(a=>String(a.id)))).size;},
+                performanceEvidence(id){if(!this.activePerformanceCriteria.some(c=>c.id===id))return [];return this.visibleAchievements.filter(a=>!a.isSample&&(a.category===id||(Array.isArray(a.performanceIds)&&a.performanceIds.includes(id))));},
+                get performanceCovered(){return this.activePerformanceCriteria.filter(c=>this.performanceEvidence(c.id).length>0).length;},
+                get performanceCoveragePercent(){return this.activePerformanceCriteria.length?Math.round(this.performanceCovered/this.activePerformanceCriteria.length*100):0;},
+                get performanceEvidenceCount(){return new Set(this.activePerformanceCriteria.flatMap(c=>this.performanceEvidence(c.id).map(a=>String(a.id)))).size;},
                 get performanceLinkCandidates(){
                     const id=this.performanceLinkCriterion, q=String(this.performanceLinkQuery||'').trim().toLowerCase();
                     const linked=new Set(this.performanceEvidence(id).map(a=>String(a.id)));
@@ -1934,8 +2011,8 @@
                     if(!ok)this.achievements=old;
                 },
                 getCategoryCount(id){return this.visibleAchievements.filter(a=>a.category===id).length;},
-                getCategoryName(id){const c=this.allCategories.find(x=>x.id===id);return c?c.name:'محور عام';},
-                getCategoryIcon(id){const c=this.allCategories.find(x=>x.id===id);return c?c.icon:'fa-solid fa-folder';},
+                getCategoryName(id){const c=[...this.categories,...this.performanceCriteria].find(x=>x.id===id);return c?c.name:'محور عام';},
+                getCategoryIcon(id){const c=[...this.categories,...this.performanceCriteria].find(x=>x.id===id);return c?c.icon:'fa-solid fa-folder';},
 
                 openModal(name){this.modals[name]=true;if(name==='qrModal')this.$nextTick(()=>this.renderQRCode());},
                 closeModal(name){this.modals[name]=false;},
@@ -2018,8 +2095,9 @@
                     window.open(url,'_blank','noopener,noreferrer');
                 },
                 openAddAchievementModal(){
+                    if(!this.activeCategories.length){this.showToast('استعد أحد محاور الشواهد من إدارة الأقسام أولًا.','error');return;}
                     this.pendingEvidenceFile=null;
-                    this.formAchievement={id:null,title:'',category:this.allCategories.some(c=>c.id===this.selectedCategory)?this.selectedCategory:'plan',organization:'',date:'',summary:'',details:'',image:'',filePath:'',fileName:'',fileType:'',fileUrl:'',externalUrl:'',isSample:false};
+                    this.formAchievement={id:null,title:'',category:this.activeCategories.some(c=>c.id===this.selectedCategory)?this.selectedCategory:this.activeCategories[0].id,organization:'',date:'',summary:'',details:'',image:'',filePath:'',fileName:'',fileType:'',fileUrl:'',externalUrl:'',isSample:false};
                     this.openModal('achievement');
                 },
                 openEditAchievementModal(item){
@@ -2111,7 +2189,10 @@
 
                 openBulkCertificates(category){
                     if(!this.editMode||!this.adminUnlocked||this.bulkBusy||this.bulkSaving)return;
-                    this.bulkCategory=this.allCategories.some(c=>c.id===category)?category:(this.allCategories.some(c=>c.id===this.selectedCategory)?this.selectedCategory:'plan');
+                    if(!this.allCategories.length){this.showToast('استعد محورًا أو معيارًا من إدارة الأقسام أولًا.','error');return;}
+                    if(category==='dev'&&!this.activeCategories.some(c=>c.id==='dev')){this.showToast('استعد محور التطوير المهني والشهادات من إدارة الأقسام أولًا.','error');return;}
+                    if(category==='all'&&!this.activeCategories.length){this.showToast('استعد أحد محاور الشواهد من إدارة الأقسام أولًا.','error');return;}
+                    this.bulkCategory=this.allCategories.some(c=>c.id===category)?category:(this.activeCategories.some(c=>c.id===this.selectedCategory)?this.selectedCategory:(this.activeCategories[0]?.id||this.allCategories[0].id));
                     if(this.bulkRows.length)this.bulkMessage='الشواهد السابقة باقية في القائمة؛ المحور المختار للملفات الجديدة فقط.';
                     this.openModal('bulkCertificates');
                 },
