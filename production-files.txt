@@ -144,6 +144,7 @@ student-result-delete.js
 results-clear-fix.js
 
 student-papers.html
+nafes-evidence.html
 student-papers.css
 student-papers.js
 student-paper-indicator-default.js
