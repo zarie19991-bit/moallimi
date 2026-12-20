@@ -476,6 +476,10 @@
             </div>
 
             <!-- Category Filters Tabs -->
+            <div x-show="adminUnlocked && editMode" class="no-print flex flex-wrap items-center justify-between gap-2 text-sm">
+                <p class="text-slate-400">اضغط رمز الحذف بجوار أي محور لإزالته من العرض مع الاحتفاظ بشواهده.</p>
+                <button type="button" @click="openSectionsManager()" :disabled="saving || layoutSaving" class="text-teal-300 border border-teal-800 bg-teal-950/40 px-3 py-2 rounded-xl font-bold"><i class="fa-solid fa-rotate-left ml-1"></i>إدارة المحاور واستعادتها<span x-show="sectionVisibility.categories.length" x-text="' (' + sectionVisibility.categories.length + ')'"></span></button>
+            </div>
             <div class="flex flex-wrap gap-2 no-print">
                 <button @click="selectCategory('all')" 
                         :class="selectedCategory === 'all' ? 'bg-teal-600 text-white shadow-lg' : 'bg-slate-900 text-slate-400 hover:bg-slate-800 border border-slate-800'"
@@ -483,13 +487,13 @@
                     جميع الشواهد (<span x-text="generalAchievements.length"></span>)
                 </button>
                 <template x-for="cat in activeCategories" :key="cat.id">
-                    <div class="inline-flex items-stretch gap-1"><button @click="selectCategory(cat.id)" 
+                    <div class="inline-flex items-stretch gap-1 max-w-full min-w-0"><button @click="selectCategory(cat.id)" 
                             :class="selectedCategory === cat.id ? 'bg-teal-600 text-white shadow-lg' : 'bg-slate-900 text-slate-400 hover:bg-slate-800 border border-slate-800'"
-                            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5">
-                        <i :class="cat.icon" class="text-xs"></i>
-                        <span x-text="cat.name"></span>
-                        <span class="opacity-60 text-xs" x-text="'(' + getCategoryCount(cat.id) + ')'"></span>
-                    </button><button x-show="editMode" type="button" @click="openBulkCertificates(cat.id)" :title="'رفع شواهد متعددة — '+cat.name" :aria-label="'رفع شواهد متعددة — '+cat.name" class="text-teal-300 bg-teal-950/40 border border-teal-800 rounded-xl px-3 hover:bg-teal-800 hover:text-white no-print"><i class="fa-solid fa-cloud-arrow-up"></i></button></div>
+                            class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 min-w-0 text-right">
+                        <i :class="cat.icon" class="text-xs shrink-0"></i>
+                        <span class="min-w-0 break-words" x-text="cat.name"></span>
+                        <span class="opacity-60 text-xs shrink-0" x-text="'(' + getCategoryCount(cat.id) + ')'"></span>
+                    </button><button x-show="adminUnlocked && editMode" type="button" @click="openBulkCertificates(cat.id)" :title="'رفع شواهد متعددة — '+cat.name" :aria-label="'رفع شواهد متعددة — '+cat.name" class="shrink-0 text-teal-300 bg-teal-950/40 border border-teal-800 rounded-xl px-3 hover:bg-teal-800 hover:text-white no-print"><i class="fa-solid fa-cloud-arrow-up"></i></button><button x-show="adminUnlocked && editMode" type="button" @click="removeEvidenceCategory(cat.id)" :disabled="saving || layoutSaving" :title="'حذف المحور من العرض — '+cat.name" :aria-label="'حذف المحور من العرض — '+cat.name" class="shrink-0 text-rose-300 bg-rose-950/40 border border-rose-800 rounded-xl px-2.5 hover:bg-rose-800 hover:text-white disabled:opacity-50 no-print"><i class="fa-solid fa-trash-can"></i></button></div>
                 </template>
             </div>
 
@@ -1632,6 +1636,16 @@
                     if(!this.adminUnlocked||!this.editMode||this.saving||this.layoutSaving)return;
                     this.layoutDraft=this.normalizeVisibility(this.sectionVisibility);
                     this.openModal('sectionsManager');
+                },
+                async removeEvidenceCategory(id){
+                    if(!this.adminUnlocked||!this.editMode||this.saving||this.layoutSaving)return;
+                    const cat=this.activeCategories.find(c=>c.id===id);
+                    if(!cat)return;
+                    const count=this.getCategoryCount(id);
+                    if(!window.confirm('حذف محور «'+cat.name+'» من العرض والفهرس والطباعة؟'+(count?' يحتوي على '+count+' شاهد.':'')+'\nستبقى الشواهد محفوظة، ويمكنك استعادة المحور من إدارة الأقسام.'))return;
+                    this.layoutDraft=this.normalizeVisibility(this.sectionVisibility);
+                    this.toggleLayoutDraft('categories',id);
+                    await this.saveSectionLayout();
                 },
                 toggleLayoutDraft(scope,id){
                     if(this.layoutSaving)return;
