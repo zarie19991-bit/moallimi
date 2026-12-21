@@ -253,7 +253,7 @@
     <main x-show="accessReady" x-cloak class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
         <div x-show="adminUnlocked && editMode" class="no-print flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-teal-700/60 bg-teal-950/50 p-4 sm:p-5">
             <div><h2 class="font-black text-white text-lg">إدارة الأقسام</h2><p class="text-sm text-teal-100/75 mt-1">تحكم في ظهور الأقسام والشواهد في الملف الإلكتروني والطباعة، مع إمكانية الاستعادة.</p><p x-show="archivedCount" class="text-xs text-amber-300 mt-1" x-text="archivedCount + ' أقسام ومحاور مخفية'"></p></div>
-            <button type="button" @click="openSectionsManager()" :disabled="saving || layoutSaving" class="bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white font-bold px-5 py-3 rounded-xl"><i class="fa-solid fa-sliders ml-2"></i>إدارة الأقسام</button>
+            <div class="flex flex-wrap gap-2"><button type="button" @click="openAddAchievementModal()" :disabled="saving || layoutSaving" class="bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white font-bold px-4 py-3 rounded-xl"><i class="fa-solid fa-plus ml-2"></i>إضافة شاهد</button><button type="button" @click="openSectionsManager()" :disabled="saving || layoutSaving" class="border border-teal-600 hover:bg-teal-900 disabled:opacity-50 text-teal-200 font-bold px-4 py-3 rounded-xl"><i class="fa-solid fa-sliders ml-2"></i>إدارة الأقسام</button></div>
         </div>
         <div class="print-only mb-8 border-b-2 border-slate-800 pb-5">
             <div class="text-center font-bold text-sm leading-7">
@@ -1101,7 +1101,7 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div class="sm:col-span-2"><label class="block text-xs text-slate-400 mb-1">عنوان الشاهد</label><input type="text" x-model="formAchievement.title" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-white"></div>
-                <div><label class="block text-xs text-slate-400 mb-1">المحور</label><select x-model="formAchievement.category" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-white"><template x-for="cat in allCategories" :key="cat.id"><option :value="cat.id" x-text="cat.name"></option></template></select></div>
+                <div><label class="block text-xs text-slate-400 mb-1">المحور</label><select x-model="formAchievement.category" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-white"><template x-for="cat in allCategories" :key="cat.id"><option :value="cat.id" x-text="categoryOptionLabel(cat.id)"></option></template></select><p x-show="categoryIsHidden(formAchievement.category)" class="mt-2 text-xs text-amber-300">هذا المحور مخفي حاليًا. سيظهر تلقائيًا عند إضافة الشاهد إليه أو نقل شاهد إليه.</p></div>
                 <div><label class="block text-xs text-slate-400 mb-1">الجهة / المدرسة</label><input type="text" x-model="formAchievement.organization" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-white"></div>
                 <div><label class="block text-xs text-slate-400 mb-1">التاريخ أو الفصل</label><input type="text" x-model="formAchievement.date" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-white"></div>
                 <div><label class="block text-xs text-slate-400 mb-1">ملف الشاهد</label><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf"  :multiple="!formAchievement.id" @change="handleEvidenceFile($event)" class="w-full text-xs text-slate-300"><p class="text-[10px] text-slate-500 mt-1">صورة أو PDF — حتى 8 ميجابايت لكل ملف.</p><button x-show="!formAchievement.id" type="button" @click="openBulkFromAchievement()" class="mt-2 text-teal-300 text-xs font-bold"><i class="fa-solid fa-layer-group ml-1"></i> رفع عدة شواهد لهذا المحور</button></div>
@@ -1168,12 +1168,12 @@
             <header class="flex justify-between items-start gap-4 border-b border-slate-800 pb-4">
                 <div>
                     <h3 class="text-xl font-black text-white"><i class="fa-solid fa-layer-group text-teal-400 ml-2"></i> رفع شواهد متعددة</h3>
-                    <p class="text-sm text-slate-400 mt-1">اختر ملفات الشواهد دفعة واحدة. تُقرأ العناوين من محتوى ملفات PDF والصور على جهازك؛ راجعها واحفظ كل ملف كشاهد مستقل.</p>
+                    <p class="text-sm text-slate-400 mt-1">اختر ملفات الشواهد دفعة واحدة. تُقرأ العناوين من محتوى ملفات PDF والصور على جهازك؛ راجعها واحفظ كل ملف كشاهد مستقل. المحاور المخفية متاحة للاختيار وتظهر مجددًا بعد حفظ شاهد جديد فيها.</p>
                 </div>
                 <button type="button" @click="closeBulkCertificates()" :disabled="bulkBusy || bulkSaving" aria-label="إغلاق" class="text-slate-400 hover:text-white disabled:opacity-30 p-2"><i class="fa-solid fa-xmark"></i></button>
             </header>
             <div class="rounded-xl bg-slate-950 border border-slate-700 p-3 flex flex-col sm:flex-row sm:items-end gap-3">
-<label class="flex-1"><span class="block text-sm font-bold text-teal-200 mb-2">محور الشواهد الجديدة</span><select x-model="bulkCategory" :disabled="bulkBusy || bulkSaving" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white"><template x-for="cat in allCategories" :key="cat.id"><option :value="cat.id" x-text="cat.name"></option></template></select></label>
+<label class="flex-1"><span class="block text-sm font-bold text-teal-200 mb-2">محور الشواهد الجديدة</span><select x-model="bulkCategory" :disabled="bulkBusy || bulkSaving" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white"><template x-for="cat in allCategories" :key="cat.id"><option :value="cat.id" x-text="categoryOptionLabel(cat.id)"></option></template></select></label>
 <button x-show="bulkRows.length" type="button" @click="applyBulkCategory()" :disabled="bulkBusy || bulkSaving" class="bg-slate-800 text-teal-200 border border-slate-700 rounded-xl px-3 py-2.5 font-bold text-sm disabled:opacity-40">تطبيق المحور على الكل</button></div>
 <label class="block rounded-2xl p-5 border-2 border-dashed border-teal-700 bg-teal-950/20 text-center cursor-pointer hover:border-teal-400">
                 <span class="block text-teal-300 text-2xl mb-2"><i class="fa-solid fa-cloud-arrow-up"></i></span>
@@ -1201,7 +1201,7 @@
                                 <input type="text" x-model="row.title" :disabled="bulkBusy || bulkSaving" placeholder="أدخل عنوان الشاهد إذا تعذرت القراءة" maxlength="250" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white disabled:opacity-60">
                             </label>
                             <label><span class="block text-xs text-slate-400 mb-1">تصنيف الشاهد</span><select x-model="row.category" :disabled="bulkBusy || bulkSaving" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white">
-                                <template x-for="cat in allCategories" :key="cat.id"><option :value="cat.id" x-text="cat.name"></option></template>
+                                <template x-for="cat in allCategories" :key="cat.id"><option :value="cat.id" x-text="categoryOptionLabel(cat.id)"></option></template>
                             </select></label>
                             <label><span class="block text-xs text-slate-400 mb-1">الجهة (اختياري)</span><input x-model="row.organization" :disabled="bulkBusy || bulkSaving" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white" placeholder="الجهة / المدرسة"></label>
                         </div>
@@ -1802,14 +1802,14 @@
                     };
                 },
 
-                async persistPortfolio(message='تم حفظ التغييرات', section='general') {
+                async persistPortfolio(message='تم حفظ التغييرات', section='general', restoreEvidenceCategories=[]) {
                     if (!this.adminUnlocked || !this.adminKey) {
                         this.showToast('جلسة الإدارة غير مفتوحة. سجّل الدخول أولاً.','error');
                         return false;
                     }
                     this.saving=true;
                     try {
-                        let result=await this.api('save',{adminKey:this.adminKey,body:{state:this.getState(),section}});
+                        let result=await this.api('save',{adminKey:this.adminKey,body:{state:this.getState(),section,restoreEvidenceCategories}});
 
                         if (result.response.status===401) {
                             sessionStorage.removeItem('teacher_portfolio_admin_key');
@@ -1827,7 +1827,7 @@
                             this.adminUnlocked=true;
                             this.editMode=true;
                             sessionStorage.setItem('teacher_portfolio_admin_key',fresh);
-                            result=await this.api('save',{adminKey:this.adminKey,body:{state:this.getState(),section}});
+                            result=await this.api('save',{adminKey:this.adminKey,body:{state:this.getState(),section,restoreEvidenceCategories}});
                         }
 
                         if (!result.response.ok) {
@@ -1838,6 +1838,8 @@
                         // Read back from the protected API to confirm the database really contains the save.
                         const check=await this.api('admin-load',{adminKey:this.adminKey});
                         if (!check.response.ok || !check.data || !check.data.state) throw new Error('verify');
+                        this.sectionVisibility=this.normalizeVisibility(check.data.state.sectionVisibility);
+                        if(this.selectedCategory!=='all'&&!this.activeCategories.some(c=>c.id===this.selectedCategory))this.selectedCategory='all';
                         this.lastSavedAt=check.data.updated_at || new Date().toISOString();
                         this.securityMeta=check.data.security || this.securityMeta;
                         this.showToast(message + ' وتم التحقق من قاعدة البيانات','success');
@@ -1975,7 +1977,13 @@
 
                 get visibleAchievements(){return (this.adminUnlocked && !this.printMode)?this.achievements:this.achievements.filter(x=>!x.isSample);},
                 get visibleTrainingHistory(){return (this.adminUnlocked && !this.printMode)?this.trainingHistory:this.trainingHistory.filter(x=>!x.isSample);},
-                get allCategories(){return [...this.activeCategories,...this.activePerformanceCriteria];},
+                get allCategories(){return [...this.categories,...this.performanceCriteria];},
+                categoryIsHidden(id){
+                    if(this.performanceCriteria.some(c=>c.id===id))return !this.sectionVisible('performance')||this.sectionVisibility.criteria.includes(id);
+                    if(this.categories.some(c=>c.id===id))return !this.sectionVisible('domains')||this.sectionVisibility.categories.includes(id);
+                    return false;
+                },
+                categoryOptionLabel(id){return this.getCategoryName(id)+(this.categoryIsHidden(id)?' — مخفي (يظهر بعد الحفظ)':'');},
                 get generalAchievements(){return this.sectionVisible('domains')?this.visibleAchievements.filter(a=>!this.performanceCriteria.some(c=>c.id===a.category)&&!this.sectionVisibility.categories.includes(this.categories.some(c=>c.id===a.category)?a.category:'__other')):[];},
                 get filteredAchievements(){return this.selectedCategory==='all'?this.generalAchievements:this.generalAchievements.filter(a=>a.category===this.selectedCategory);},
                 performanceEvidence(id){if(!this.activePerformanceCriteria.some(c=>c.id===id))return [];return this.visibleAchievements.filter(a=>!a.isSample&&(a.category===id||(Array.isArray(a.performanceIds)&&a.performanceIds.includes(id))));},
@@ -2109,9 +2117,9 @@
                     window.open(url,'_blank','noopener,noreferrer');
                 },
                 openAddAchievementModal(){
-                    if(!this.activeCategories.length){this.showToast('استعد أحد محاور الشواهد من إدارة الأقسام أولًا.','error');return;}
+                    if(!this.adminUnlocked||!this.editMode||this.saving||this.layoutSaving||!this.allCategories.length)return;
                     this.pendingEvidenceFile=null;
-                    this.formAchievement={id:null,title:'',category:this.activeCategories.some(c=>c.id===this.selectedCategory)?this.selectedCategory:this.activeCategories[0].id,organization:'',date:'',summary:'',details:'',image:'',filePath:'',fileName:'',fileType:'',fileUrl:'',externalUrl:'',isSample:false};
+                    this.formAchievement={id:null,title:'',category:this.allCategories.some(c=>c.id===this.selectedCategory)?this.selectedCategory:(this.activeCategories[0]?.id||this.allCategories[0].id),organization:'',date:'',summary:'',details:'',image:'',filePath:'',fileName:'',fileType:'',fileUrl:'',externalUrl:'',isSample:false};
                     this.openModal('achievement');
                 },
                 openEditAchievementModal(item){
@@ -2155,6 +2163,8 @@
                     return data;
                 },
                 async saveAchievement(){
+                    if(!this.adminUnlocked||!this.editMode||this.saving||this.layoutSaving)return;
+                    if(!this.allCategories.some(c=>c.id===this.formAchievement.category)){this.showToast('اختر محور الشاهد أولًا','error');return;}
                     if(!String(this.formAchievement.title||'').trim()){this.showToast('اكتب عنوان الشاهد أولًا','error');return;}
                     this.saving=true;
                     let uploaded=null;
@@ -2175,13 +2185,16 @@
                             : [item,...this.achievements];
                         this.achievements=next;
                         this.saving=false;
-                        const ok=await this.persistPortfolio('تم حفظ الشاهد والملف','achievement');
+                        const original=previous.find(a=>String(a.id)===String(item.id));
+                        const restore=(!original||original.category!==item.category)?[item.category]:[];
+                        const ok=await this.persistPortfolio('تم حفظ الشاهد والملف','achievement',restore);
                         if(!ok){
                             this.achievements=previous;
                             if(uploaded?.path) await this.api('delete-asset',{adminKey:this.adminKey,body:{path:uploaded.path}});
                             return;
                         }
                         if(uploaded?.path && oldPath && oldPath!==uploaded.path) await this.api('delete-asset',{adminKey:this.adminKey,body:{path:oldPath}});
+                        if(this.activeCategories.some(c=>c.id===item.category))this.selectedCategory=item.category;
                         this.cancelAchievementEdit();
                     }catch(e){
                         this.saving=false;
@@ -2203,10 +2216,8 @@
 
                 openBulkCertificates(category){
                     if(!this.editMode||!this.adminUnlocked||this.bulkBusy||this.bulkSaving)return;
-                    if(!this.allCategories.length){this.showToast('استعد محورًا أو معيارًا من إدارة الأقسام أولًا.','error');return;}
-                    if(category==='dev'&&!this.activeCategories.some(c=>c.id==='dev')){this.showToast('استعد محور التطوير المهني والشهادات من إدارة الأقسام أولًا.','error');return;}
-                    if(category==='all'&&!this.activeCategories.length){this.showToast('استعد أحد محاور الشواهد من إدارة الأقسام أولًا.','error');return;}
-                    this.bulkCategory=this.allCategories.some(c=>c.id===category)?category:(this.activeCategories.some(c=>c.id===this.selectedCategory)?this.selectedCategory:(this.activeCategories[0]?.id||this.allCategories[0].id));
+                    if(!this.allCategories.length||this.saving||this.layoutSaving)return;
+                    this.bulkCategory=this.allCategories.some(c=>c.id===category)?category:(this.allCategories.some(c=>c.id===this.selectedCategory)?this.selectedCategory:(this.activeCategories[0]?.id||this.allCategories[0].id));
                     if(this.bulkRows.length)this.bulkMessage='الشواهد السابقة باقية في القائمة؛ المحور المختار للملفات الجديدة فقط.';
                     this.openModal('bulkCertificates');
                 },
@@ -2294,7 +2305,7 @@
                         if(!saved.length){this.bulkMessage='لم يُرفع أي شاهد. تحقق من الاتصال ثم أعد المحاولة.';return;}
                         const ids=new Set(saved.map(a=>String(a.id)));
                         this.achievements=[...saved,...previous.filter(a=>!ids.has(String(a.id)))];
-                        const ok=await this.persistPortfolio('تم حفظ الشواهد','achievement');
+                        const ok=await this.persistPortfolio('تم حفظ الشواهد','achievement',[...new Set(saved.map(a=>a.category))]);
                         if(!ok){
                             this.achievements=previous;
                             this.bulkMessage='تعذر تأكيد الحفظ. القائمة والملفات المرفوعة محفوظة مؤقتًا في هذه الصفحة؛ أعد المحاولة دون إعادة اختيارها.';
